@@ -1,0 +1,29 @@
+name: local-graph
+
+services:
+  local-graph:
+    image: ghcr.io/vinnyvinnyvinny/local-graph:0.1.0
+    ports:
+      # Only this machine can connect, unless BIND_ADDRESS is changed.
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-9875}:9875"
+    volumes:
+      # Your links. `docker compose down -v` deletes them.
+      - data:/data
+    environment:
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}
+      - API_KEY=${API_KEY:-}
+      - GRAPH_TIME_ZONE=${GRAPH_TIME_ZONE:-UTC}
+      - GRAPH_MAX_REQUEST_MB=${GRAPH_MAX_REQUEST_MB:-50}
+      - GRAPH_MAX_IMPORT_MB=${GRAPH_MAX_IMPORT_MB:-256}
+    mem_limit: ${GRAPH_MEMORY_LIMIT:-1g}
+    # Time to finish active requests before being killed.
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  data:
+
+# A fixed name, so other containers can join and call http://local-graph:9875.
+networks:
+  default:
+    name: local-graph

@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0
+
+First version.
+
+- Store links between things, from several sources, and replace a source in one step.
+- A list of the types of link each collection allows. Others are refused, unless a request says to add them. Types can be renamed and merged.
+- Ask what is connected to a thing, how two things are connected, and what things have in common. Every answer says whether it is complete.
+- Names and labels for things, and finding them by either.
+- Export and import, an optional API key, and a browser page that can do everything the API can.
+- Dates on links, in a time zone you choose.
