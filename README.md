@@ -144,6 +144,7 @@ Download [.env.example](.env.example), save it as `.env`, edit it, then run `doc
 | `HOST` | `127.0.0.1` | The same, without Docker |
 | `ALLOWED_HOSTS` | none | Extra host names to accept, comma-separated |
 | `API_KEY` | none | A key that every request must send. See [API key](#api-key) |
+| `READ_API_KEY` | none | A second key that can only read. See [Read-only key](#read-only-key) |
 | `GRAPH_TIME_ZONE` | `UTC` | Where you are, such as `Europe/London`, so that links with dates start and end at your midnight |
 | `GRAPH_DATA_DIR` | `~/.local-graph` | Where data is kept, without Docker |
 | `GRAPH_MAX_REQUEST_MB` | `50` | Largest ordinary request |
@@ -169,8 +170,16 @@ curl http://localhost:9875/collections -H "Authorization: Bearer YOUR_KEY"
 The browser page asks for it, and forgets it when you close the tab. To check that it is on, the same command without the header should answer `401`.
 
 - `GET /health` and the page itself stay open, so that Docker and apps can see the service is running. Neither shows your data or the key.
-- There is one key for everything: whoever has it can read, change and delete every collection.
+- Whoever has this key can read, change and delete every collection. For apps that only need to read, there is a [read-only key](#read-only-key).
 - **The key isn't encrypted on its way,** and nor is anything else. Beyond this computer, use a network you trust, or put a proxy with HTTPS in front.
+
+### Read-only key
+
+An app or AI agent that only looks things up can have a key that can't add, change or delete anything. Make another key, and put it in `.env` as `READ_API_KEY=...`, beside `API_KEY`. Then give that app this key instead.
+
+- It can ask questions, list and export. Anything else answers `403`, with the code `read_only_key`. The browser page hides what it can't do.
+- **It can read every collection,** and copy it all with an export. It protects against damage, not against seeing things.
+- It needs `API_KEY` too. Without that, anyone could make changes with no key, so the service refuses to start.
 
 ## Reaching it from another container
 

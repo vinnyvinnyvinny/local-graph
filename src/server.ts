@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { refusalReason } from './access.js';
+import { accessOf, checkAccess, checkKeys, READS } from './access-level.js';
 import { loadConfig, type Config } from './config.js';
 import { RequestError } from './errors.js';
 import { invalid, readConnected, readFind, readId, readLinkListing, readLinks, readMerge, readName, readRemovals, readRename, readReplacement, readRoute, readShared, readThingListing, readThings, readTypes } from './input.js';
-import { keyRefusal } from './key.js';
 import { PAGE } from './page.js';
 import { Questions } from './questions.js';
 import { Store, type Collection } from './store.js';
@@ -33,6 +33,7 @@ export interface Options extends Partial<Config> {
 
 export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options = {}): Promise<FastifyInstance> {
   const config: Config = { ...loadConfig(), ...overrides };
+  checkKeys(config);
   const store = new Store(join(config.dataDir, 'local-graph.db'), config.timeZone);
   const questions = new Questions(store, maxWork);
   const server = Fastify({ logger: false, bodyLimit: config.maxRequestMb * MB, routerOptions: { maxParamLength: MAX_PARAM_LENGTH } });
@@ -47,10 +48,11 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
   server.addHook('onRequest', async (request, reply) => {
     const reason = refusalReason(request.headers.host, request.headers.origin, config.allowedHosts);
     if (reason) throw new RequestError(403, 'forbidden', reason);
-    const needsKey = keyRefusal(config.apiKey, request.routeOptions.url, request.headers.authorization);
-    if (needsKey) {
-      reply.header('www-authenticate', 'Bearer');
-      throw new RequestError(401, 'invalid_api_key', needsKey);
+    try {
+      checkAccess(config, request);
+    } catch (err) {
+      if (err instanceof RequestError && err.status === 401) reply.header('www-authenticate', 'Bearer');
+      throw err;
     }
   });
 
@@ -99,11 +101,13 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
     return { status: 'ok', version: VERSION };
   });
 
+  server.get('/access', READS, async request => ({ access: accessOf(config, request) }));
+
   // ── Collections ───────────────────────────────────────────────────────────
 
-  server.get('/collections', async () => ({ collections: store.collections().map(describe) }));
+  server.get('/collections', READS, async () => ({ collections: store.collections().map(describe) }));
 
-  server.get<Named>('/collections/:name', async request => {
+  server.get<Named>('/collections/:name', READS, async request => {
     const collection = store.get(request.params.name);
     return { ...describe(collection), ...store.describe(collection) };
   });
@@ -115,7 +119,7 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
 
   // ── Types of link ─────────────────────────────────────────────────────────
 
-  server.get<Named>('/collections/:name/types', async request => ({ types: store.types(store.get(request.params.name)) }));
+  server.get<Named>('/collections/:name/types', READS, async request => ({ types: store.types(store.get(request.params.name)) }));
 
   server.put<Named>('/collections/:name/types', async request => {
     const name = readName(request.params.name);
@@ -184,13 +188,13 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
   // ── Looking at what is stored ─────────────────────────────────────────────
 
   // POSTs, so that ids and names stay out of addresses, which proxies may log.
-  server.post<Named>('/collections/:name/links/list', async request => {
+  server.post<Named>('/collections/:name/links/list', READS, async request => {
     const listing = readLinkListing(request.body);
     const { total, links, next } = store.listLinks(store.get(request.params.name), listing);
     return { complete: next === null, ...(next !== null && { stopped_by: 'limit', next: String(next) }), total, links };
   });
 
-  server.post<Named>('/collections/:name/things/list', async request => {
+  server.post<Named>('/collections/:name/things/list', READS, async request => {
     const listing = readThingListing(request.body);
     const { total, things, more } = store.listThings(store.get(request.params.name), listing);
     return { complete: !more, ...(more && { stopped_by: 'limit', next: things.at(-1)!.id }), total, things };
@@ -198,31 +202,31 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
 
   // ── Questions ─────────────────────────────────────────────────────────────
 
-  server.post<Named>('/collections/:name/find', async request => {
+  server.post<Named>('/collections/:name/find', READS, async request => {
     const { name, filter, limit } = readFind(request.body);
     const collection = store.get(request.params.name);
     const { found, more } = name === null ? store.labelled(collection, filter!, limit) : store.named(collection, name, filter, limit);
     return { complete: !more, ...(more && { stopped_by: 'limit' }), count: found.length, results: found };
   });
 
-  server.post<Named>('/collections/:name/connected', async request => {
+  server.post<Named>('/collections/:name/connected', READS, async request => {
     const question = readConnected(request.body);
     return questions.connected(store.get(request.params.name), question);
   });
 
-  server.post<Named>('/collections/:name/route', async request => {
+  server.post<Named>('/collections/:name/route', READS, async request => {
     const question = readRoute(request.body);
     return questions.route(store.get(request.params.name), question);
   });
 
-  server.post<Named>('/collections/:name/shared', async request => {
+  server.post<Named>('/collections/:name/shared', READS, async request => {
     const question = readShared(request.body);
     return questions.shared(store.get(request.params.name), question);
   });
 
   // ── Export and import ─────────────────────────────────────────────────────
 
-  server.get<Named>('/collections/:name/export', async (request, reply) => {
+  server.get<Named>('/collections/:name/export', READS, async (request, reply) => {
     const collection = store.get(request.params.name);
     reply.header('content-type', 'application/x-ndjson; charset=utf-8');
     reply.header('content-disposition', `attachment; filename="${collection.name}.jsonl"`);
