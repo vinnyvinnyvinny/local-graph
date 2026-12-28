@@ -69,6 +69,11 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
 .tiny:disabled{opacity:.4;cursor:not-allowed}
 .actions{display:flex;gap:6px;flex-shrink:0}
 .follow{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;align-items:center;font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.tag{font-size:12px;font-weight:600;color:var(--warning)}
+.map{position:relative;margin-top:12px}
+.map canvas{display:block;width:100%;height:480px;border:1px solid var(--border);border-radius:7px;cursor:grab;touch-action:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -102,6 +107,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
 
   <nav role="tablist" aria-label="Sections">
     <button role="tab" data-tab="ask" aria-controls="ask" aria-selected="true">Ask</button>
+    <button role="tab" data-tab="map" aria-controls="map" aria-selected="false">Map</button>
     <button role="tab" data-tab="links" aria-controls="links" aria-selected="false">Links</button>
     <button role="tab" data-tab="things" aria-controls="things" aria-selected="false">Things</button>
     <button role="tab" data-tab="types" aria-controls="types" aria-selected="false">Types</button>
@@ -142,7 +148,42 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
     </section>
   </div>
 
+  <div id="map" role="tabpanel" hidden>
+    <section class="card">
+      <h2>Map of links</h2>
+      <form id="mapForm" class="row">
+        <div class="grow"><label for="centre">Around this name or id (empty for everything)</label><input id="centre" autocomplete="off" spellcheck="false"></div>
+        <div><label for="reach">Steps</label><select id="reach"><option>1</option><option selected>2</option><option>3</option></select></div>
+        <button class="btn">Show</button>
+      </form>
+      <div class="gap" id="mapAbout" role="status"></div>
+      <div id="mapBody" hidden>
+        <div class="legend" id="legend"></div>
+        <div class="map"><canvas id="canvas" role="img" aria-label="Map of things and the links between them. The Links tab has the same links as a list."></canvas></div>
+        <p class="muted gap">Click a thing to pick it out. Scroll to zoom, and drag to move. <button type="button" class="tiny" id="mapReset">Reset view</button></p>
+        <div id="picked"></div>
+      </div>
+    </section>
+  </div>
+
   <div id="links" role="tabpanel" hidden>
+    <section class="card">
+      <h2>Stored links</h2>
+      <form id="listForm">
+        <div class="row">
+          <div class="grow"><label for="linkMatch">Part of a name or id</label><input id="linkMatch" autocomplete="off" spellcheck="false"></div>
+          <button class="btn">Show</button>
+        </div>
+        <div class="row gap">
+          <div class="grow"><label for="linkType">Type</label><select id="linkType"></select></div>
+          <div class="grow"><label for="linkFrom">Source</label><select id="linkFrom"></select></div>
+          <div class="grow"><label for="linkState">Dates</label><select id="linkState"><option value="">Any</option><option value="current">Current</option><option value="ended">Ended</option><option value="not_started">Not started</option></select></div>
+        </div>
+      </form>
+      <p class="muted gap" id="linkCount" role="status"></p>
+      <div class="gap" id="linkList"></div>
+      <button class="btn quiet full gap" id="moreLinks" hidden>Show more</button>
+    </section>
     <section class="card">
       <h2>Add or change a link</h2>
       <form id="linkForm">
@@ -160,7 +201,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
           <div class="grow"><label for="until">Until (optional)</label><input id="until" type="date"></div>
           <div class="grow"><label for="note">Note (optional)</label><input id="note" maxlength="2000" autocomplete="off"></div>
         </div>
-        <p class="muted gap">If the source already has this link, its dates and note are replaced. To change or remove one, find it under Ask.</p>
+        <p class="muted gap">If the source already has this link, its dates and note are replaced. To change or remove one, find it above.</p>
         <button class="btn full gap">Save link</button>
       </form>
       <p class="gap" id="linkResult" role="status"></p>
@@ -185,17 +226,18 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
 
   <div id="things" role="tabpanel" hidden>
     <section class="card">
-      <h2>Find things</h2>
+      <h2>Stored things</h2>
       <form id="findForm">
         <div class="row">
-          <div class="grow"><label for="findName">Name or id</label><input id="findName" autocomplete="off" spellcheck="false"></div>
-          <div class="grow"><label for="findFilter">And labels, one on each line</label><textarea id="findFilter" rows="2" placeholder="kind: machine" spellcheck="false"></textarea></div>
-          <div><label for="findLimit">Most results</label><input id="findLimit" type="number" min="1" max="10000" value="200"></div>
-          <button class="btn">Find</button>
+          <div class="grow"><label for="findName">Part of a name or id</label><input id="findName" autocomplete="off" spellcheck="false"></div>
+          <div class="grow"><label for="findFilter">Labels, one on each line</label><textarea id="findFilter" rows="2" placeholder="kind: machine" spellcheck="false"></textarea></div>
+          <div><label for="findLinked">Show</label><select id="findLinked"><option value="">All</option><option value="yes">With links</option><option value="no">Without links</option></select></div>
+          <button class="btn">Show</button>
         </div>
-        <p class="muted gap">Fill in either or both.</p>
       </form>
-      <div class="gap" id="found" aria-live="polite"></div>
+      <p class="muted gap" id="thingCount" role="status"></p>
+      <div class="gap" id="found"></div>
+      <button class="btn quiet full gap" id="moreThings" hidden>Show more</button>
     </section>
     <section class="card">
       <h2>Add or change a thing</h2>
@@ -340,7 +382,8 @@ function readLabels(text) {
 
 // ── Collections ────────────────────────────────────────────────────────────
 
-async function refresh(choose) {
+/** "keep" leaves the open tab's list as it is, for when it says what was just done. */
+async function refresh(choose, keep) {
   try {
     const [health, list] = await Promise.all([call('GET', '/health'), call('GET', '/collections')]);
     $('version').textContent = 'v' + health.version;
@@ -369,6 +412,7 @@ async function refresh(choose) {
     : count(about.things, 'thing') + ' and ' + count(about.links, 'link') + (about.unlinked ? ', with ' + count(about.unlinked, 'thing') + ' not linked to anything' : '') + '.';
   showTypes();
   showSources();
+  if (!keep) reload();
 }
 
 /** Asks for a collection if there isn't one yet. */
@@ -377,7 +421,7 @@ function needCollection() {
 }
 function clearAnswers() {
   $('results').replaceChildren();
-  $('found').replaceChildren();
+  $('centre').value = '';
   for (const id of ['linkResult', 'bulkResult', 'thingResult', 'typeResult', 'sourceResult', 'collectionResult']) $(id).textContent = '';
 }
 $('collection').onchange = () => { clearAnswers(); refresh($('collection').value); };
@@ -441,6 +485,14 @@ function open(name) {
     tab.tabIndex = chosen ? 0 : -1;
     $(tab.dataset.tab).hidden = !chosen;
   }
+  reload();
+}
+/** Shows what is stored now in the open tab. */
+function reload() {
+  if (!about) return;
+  if (!$('links').hidden) loadLinks();
+  if (!$('things').hidden) loadThings();
+  if (!$('map').hidden) loadMap();
 }
 for (const tab of tabs) {
   tab.onclick = () => open(tab.dataset.tab);
@@ -462,7 +514,7 @@ const described = thing => Object.entries(thing.labels || {}).map(([label, value
 class Unclear extends Error {}
 
 /** Turns a name into an id. If several things have it, asks which one was meant, and "choose" gets the answer. */
-async function identify(text, choose) {
+async function identify(text, choose, form = 'askForm', answer = 'results') {
   const { results } = await send('POST', '/find', { name: text, limit: 20 });
   const sameId = results.find(thing => thing.id === text);
   if (sameId) return sameId.id;
@@ -471,9 +523,9 @@ async function identify(text, choose) {
   if (!results.length) throw new Error('Nothing here is called “' + text + '”.');
   const parts = [make('p', 'muted', 'Which “' + text + '”?')];
   for (const thing of results) {
-    parts.push(button(called(thing), 'Use ' + called(thing), () => { choose(thing.id); $('askForm').requestSubmit(); }, 'btn quiet gap'), document.createTextNode(' '));
+    parts.push(button(called(thing), 'Use ' + called(thing), () => { choose(thing.id); $(form).requestSubmit(); }, 'btn quiet gap'), document.createTextNode(' '));
   }
-  $('results').replaceChildren(...parts);
+  $(answer).replaceChildren(...parts);
   throw new Unclear();
 }
 async function identifyOne(id) {
@@ -528,7 +580,7 @@ function linkLine(link) {
         try {
           await send('POST', '/links/remove', { links: [{ source, from: link.from, type: link.type, to: link.to }] });
           row.replaceChildren(make('span', '', 'Removed from ' + source + '.'));
-          await refresh();
+          await refresh(undefined, true);
         } catch (err) {
           event.target.disabled = false;
           row.append(make('span', 'error', err.message));
@@ -629,6 +681,320 @@ $('askForm').onsubmit = async event => {
   }
 };
 
+// ── Lists of what is stored ────────────────────────────────────────────────
+
+const PAGE_SIZE = 50;
+/** A list that is loaded a page at a time. Returns a function that loads the first page, or the next. */
+function pages(countId, listId, buttonId, word, ask, show) {
+  let next;
+  let turn = 0;
+  const load = async first => {
+    const mine = ++turn;
+    try {
+      let answer = { total: 0, complete: true };
+      // A collection that isn't saved yet has nothing to list.
+      if (known.includes(current)) {
+        const [path, body] = ask(first ? {} : { after: next });
+        answer = await send('POST', path, { limit: PAGE_SIZE, ...body });
+      }
+      if (mine !== turn) return;
+      const rows = (answer[word + 's'] || []).map(show);
+      if (first) $(listId).replaceChildren(...rows);
+      else $(listId).append(...rows);
+      next = answer.next;
+      $(buttonId).hidden = answer.complete;
+      say(countId, answer.total ? 'Showing ' + $(listId).children.length.toLocaleString() + ' of ' + count(answer.total, word) + '.' : 'Nothing found.');
+    } catch (err) {
+      if (mine === turn) say(countId, err.message, true);
+    }
+  };
+  $(buttonId).onclick = () => load(false);
+  return load;
+}
+
+const moreLinks = pages('linkCount', 'linkList', 'moreLinks', 'link', after => {
+  const wanted = { match: $('linkMatch').value.trim(), type: $('linkType').value, source: $('linkFrom').value, state: $('linkState').value };
+  return ['/links/list', { ...Object.fromEntries(Object.entries(wanted).filter(([, value]) => value)), ...after }];
+}, link => {
+  const box = make('div', 'hit route');
+  box.append(linkLine({ ...link, sources: [link.source], details: [link] }));
+  const names = [link.from_name && link.from + ' is ' + link.from_name, link.to_name && link.to + ' is ' + link.to_name].filter(Boolean).join(' · ');
+  if (names) box.append(make('div', 'from', names));
+  if (link.state !== 'current') box.append(make('div', 'tag', link.state === 'ended' ? 'Ended' : 'Not started'));
+  return box;
+});
+const loadLinks = () => moreLinks(true);
+$('listForm').onsubmit = event => { event.preventDefault(); loadLinks(); };
+for (const id of ['linkType', 'linkFrom', 'linkState']) $(id).onchange = loadLinks;
+/** Fills a choice of types or sources, and keeps what was chosen if it is still there. */
+function fillChoice(id, values) {
+  const kept = $(id).value;
+  $(id).replaceChildren(new Option('All', ''), ...values.map(value => new Option(value, value)));
+  if (values.includes(kept)) $(id).value = kept;
+}
+
+// ── Map ────────────────────────────────────────────────────────────────────
+
+const MAP_THINGS = 300;
+const MAP_LINKS = 1000;
+const COLOURS = ['#3987e5', '#d95926', '#199e70'];
+const OTHER = '#94a3b8';
+let nodes = [];
+let edges = [];
+let view = { x: 0, y: 0, zoom: 1 };
+let picked = null;
+let mapping = 0;
+
+async function loadMap() {
+  const turn = ++mapping;
+  const about = text => $('mapAbout').replaceChildren(make('p', 'muted', text));
+  try {
+    if (!known.includes(current)) {
+      $('mapBody').hidden = true;
+      return about('Nothing stored yet.');
+    }
+    const text = $('centre').value.trim();
+    let id = null;
+    let near = null;
+    if (text) {
+      id = await identify(text, chosen => { $('centre').value = chosen; }, 'mapForm', 'mapAbout');
+      near = await send('POST', '/connected', { from: id, steps: Number($('reach').value), any_date: true, limit: MAP_THINGS });
+    }
+    const answer = await send('POST', '/links/list', { limit: MAP_LINKS, ...(near && { among: [id, ...near.results.map(thing => thing.id)] }) });
+    if (turn !== mapping) return;
+    arrange(answer.links);
+    picked = nodes.find(node => node.id === id) || null;
+    $('mapBody').hidden = !nodes.length;
+    const size = count(nodes.length, 'thing') + ' and ' + count(edges.length, 'link') + '. ';
+    about(!nodes.length ? (id ? 'It has no links.' : 'There are no links yet.')
+      : size + (answer.complete && (!near || near.complete) ? (id ? '' : 'That is every link, counting one from several sources once.')
+        : near ? 'There are more than fit here. Try fewer steps.'
+        : 'These are the first ' + answer.links.length.toLocaleString() + ' of ' + answer.total.toLocaleString() + '. To see the others, choose a thing to look around.'));
+    showPicked();
+    view = { x: 0, y: 0, zoom: 1 };
+    drawMap();
+  } catch (err) {
+    if (turn !== mapping) return;
+    $('mapBody').hidden = true;
+    if (!(err instanceof Unclear)) $('mapAbout').replaceChildren(make('p', 'error', err.message));
+  }
+}
+
+/** Works out what to draw, and where. Links pull things together, and everything else pushes them apart. */
+function arrange(links) {
+  const byId = new Map();
+  const node = (id, name) => {
+    if (!byId.has(id)) {
+      // A spiral to start from, so that the same links always give the same picture.
+      const [turn, out] = [byId.size * 2.4, 20 * Math.sqrt(byId.size + 1)];
+      byId.set(id, { id, name, x: Math.cos(turn) * out, y: Math.sin(turn) * out, dx: 0, dy: 0, links: 0, next: new Set() });
+    }
+    return byId.get(id);
+  };
+  const byLink = new Map();
+  for (const link of links) {
+    const key = JSON.stringify([link.from, link.type, link.to, !!link.both_ways]);
+    // It counts today if any source says so.
+    if (byLink.has(key)) { byLink.get(key).current ||= link.state === 'current'; continue; }
+    const [from, to] = [node(link.from, link.from_name), node(link.to, link.to_name)];
+    from.links++;
+    to.links++;
+    from.next.add(to);
+    to.next.add(from);
+    byLink.set(key, { from, to, type: link.type, both: link.both_ways, current: link.state === 'current' });
+  }
+  nodes = [...byId.values()];
+  edges = [...byLink.values()];
+
+  // Only three colours can always be told apart, so the rest share one.
+  const uses = new Map();
+  for (const { type } of edges) uses.set(type, (uses.get(type) || 0) + 1);
+  const types = [...uses].sort((a, b) => b[1] - a[1]);
+  for (const edge of edges) edge.colour = COLOURS[types.findIndex(([type]) => type === edge.type)] || OTHER;
+  const key = (colour, text) => {
+    const item = make('span', '', text);
+    const mark = make('i');
+    mark.style.background = colour;
+    item.prepend(mark);
+    return item;
+  };
+  const rest = types.slice(COLOURS.length);
+  $('legend').replaceChildren(
+    ...types.slice(0, COLOURS.length).map(([type, n], i) => key(COLOURS[i], type + ' (' + n.toLocaleString() + ')')),
+    ...(rest.length ? [key(OTHER, rest.length === 1 ? rest[0][0] + ' (' + rest[0][1].toLocaleString() + ')' : count(rest.length, 'other type'))] : []),
+    ...(edges.some(edge => !edge.current) ? [make('span', '', 'Dashed: ended or not started')] : []),
+  );
+
+  const stop = performance.now() + 1500;
+  for (let heat = 1; heat > 0.01 && performance.now() < stop; heat *= 0.985) {
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        const [x, y] = [a.x - b.x || 0.1, a.y - b.y || 0.1];
+        const push = 900 / (x * x + y * y + 20);
+        a.dx += x * push; a.dy += y * push;
+        b.dx -= x * push; b.dy -= y * push;
+      }
+      a.dx -= a.x * 0.03; a.dy -= a.y * 0.03;
+    }
+    for (const { from, to } of edges) {
+      const [x, y] = [to.x - from.x, to.y - from.y];
+      const length = Math.hypot(x, y) || 1;
+      const pull = ((length - 45) / length) * 0.5 / Math.sqrt(Math.min(from.links, to.links));
+      from.dx += x * pull; from.dy += y * pull;
+      to.dx -= x * pull; to.dy -= y * pull;
+    }
+    for (const each of nodes) {
+      const length = Math.hypot(each.dx, each.dy) || 1;
+      const move = Math.min(length, 30) * heat / length;
+      each.x += each.dx * move;
+      each.y += each.dy * move;
+      each.dx = each.dy = 0;
+    }
+  }
+}
+
+function drawMap() {
+  if (!nodes.length || $('map').hidden) return;
+  const canvas = $('canvas');
+  const scale = devicePixelRatio || 1;
+  const { clientWidth: width, clientHeight: height } = canvas;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const pen = canvas.getContext('2d');
+  pen.scale(scale, scale);
+  const range = axis => nodes.reduce(([low, high], node) => [Math.min(low, node[axis]), Math.max(high, node[axis])], [Infinity, -Infinity]);
+  const [left, right] = range('x');
+  const [top, bottom] = range('y');
+  const size = Math.min(2, (width - 80) / (right - left || 1), (height - 60) / (bottom - top || 1)) * view.zoom;
+  for (const node of nodes) {
+    node.left = width / 2 + view.x + (node.x - (left + right) / 2) * size;
+    node.top = height / 2 + view.y + (node.y - (top + bottom) / 2) * size;
+    node.size = Math.min(10, 3 + Math.sqrt(node.links));
+  }
+  const near = node => !picked || node === picked || picked.next.has(node);
+  for (const { from, to, colour, both, current } of edges) {
+    pen.globalAlpha = !picked || from === picked || to === picked ? (current ? 0.9 : 0.6) : 0.12;
+    pen.strokeStyle = pen.fillStyle = colour;
+    pen.lineWidth = 1.5;
+    pen.setLineDash(current ? [] : [4, 4]);
+    pen.beginPath();
+    pen.moveTo(from.left, from.top);
+    pen.lineTo(to.left, to.top);
+    pen.stroke();
+    if (both || Math.hypot(to.left - from.left, to.top - from.top) < 30) continue;
+    const angle = Math.atan2(to.top - from.top, to.left - from.left);
+    pen.save();
+    pen.translate(to.left - Math.cos(angle) * (to.size + 1), to.top - Math.sin(angle) * (to.size + 1));
+    pen.rotate(angle);
+    pen.beginPath();
+    pen.moveTo(0, 0);
+    pen.lineTo(-7, -3.5);
+    pen.lineTo(-7, 3.5);
+    pen.fill();
+    pen.restore();
+  }
+  pen.setLineDash([]);
+  for (const node of nodes) {
+    pen.globalAlpha = near(node) ? 1 : 0.2;
+    pen.beginPath();
+    pen.arc(node.left, node.top, node.size, 0, 7);
+    pen.fillStyle = node === picked ? '#f59e0b' : '#f1f5f9';
+    pen.fill();
+    pen.strokeStyle = '#1e293b';
+    pen.stroke();
+  }
+  // Names go where there is room, the most linked first.
+  pen.font = '11px sans-serif';
+  pen.textAlign = 'center';
+  pen.fillStyle = '#f1f5f9';
+  pen.strokeStyle = '#1e293b';
+  pen.lineWidth = 3;
+  pen.globalAlpha = 1;
+  const taken = [];
+  for (const node of [...nodes].filter(near).sort((a, b) => (b === picked) - (a === picked) || b.links - a.links)) {
+    if (node.left < 0 || node.left > width || node.top < 0 || node.top > height) continue;
+    const full = node.name || node.id;
+    const text = full.length > 28 ? full.slice(0, 27) + '…' : full;
+    const half = pen.measureText(text).width / 2 + 3;
+    const y = node.top + node.size + 11;
+    const box = [node.left - half, y - 10, node.left + half, y + 4];
+    if (taken.some(other => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1])) continue;
+    taken.push(box);
+    pen.strokeText(text, node.left, y);
+    pen.fillText(text, node.left, y);
+  }
+}
+
+function showPicked() {
+  if (!picked) return $('picked').replaceChildren();
+  const box = make('div', 'hit');
+  const head = make('div', 'hit-head');
+  const side = make('div', 'actions');
+  const { id, name } = picked;
+  side.append(
+    make('span', 'muted', count(picked.links, 'link') + ' here'),
+    button('Look around', 'Show what is around ' + called(picked), () => { $('centre').value = id; loadMap(); }),
+    button('Links', 'Show the links of ' + called(picked), () => showLinksOf(id)),
+    button('Edit', 'Edit ' + called(picked), () => editThing(id)),
+  );
+  head.append(make('span', '', called({ id, name })), side);
+  box.append(head);
+  $('picked').replaceChildren(box);
+}
+function nodeAt(event) {
+  const box = $('canvas').getBoundingClientRect();
+  const [x, y] = [event.clientX - box.left, event.clientY - box.top];
+  let best = null;
+  let nearest = 14;
+  for (const node of nodes) {
+    const distance = Math.hypot(node.left - x, node.top - y);
+    if (distance < nearest) [best, nearest] = [node, distance];
+  }
+  return best;
+}
+let drag = null;
+$('canvas').onpointerdown = event => {
+  $('canvas').setPointerCapture(event.pointerId);
+  drag = { x: event.clientX, y: event.clientY, moved: false };
+};
+$('canvas').onpointermove = event => {
+  if (!drag) {
+    const node = nodeAt(event);
+    $('canvas').style.cursor = node ? 'pointer' : '';
+    $('canvas').title = node ? called(node) : '';
+    return;
+  }
+  if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
+  view.x += event.clientX - drag.x;
+  view.y += event.clientY - drag.y;
+  drag = { x: event.clientX, y: event.clientY, moved: true };
+  drawMap();
+};
+$('canvas').onpointerup = event => {
+  if (drag && !drag.moved) {
+    picked = nodeAt(event);
+    showPicked();
+    drawMap();
+  }
+  drag = null;
+};
+$('canvas').onpointercancel = () => { drag = null; };
+$('canvas').addEventListener('wheel', event => {
+  event.preventDefault();
+  const box = $('canvas').getBoundingClientRect();
+  const zoom = Math.max(0.5, Math.min(40, view.zoom * Math.exp(-event.deltaY * 0.0015)));
+  const by = zoom / view.zoom;
+  // Keeps what is under the pointer where it is.
+  const [x, y] = [event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2];
+  view = { x: x - (x - view.x) * by, y: y - (y - view.y) * by, zoom };
+  drawMap();
+}, { passive: false });
+$('mapForm').onsubmit = event => { event.preventDefault(); loadMap(); };
+$('mapReset').onclick = () => { view = { x: 0, y: 0, zoom: 1 }; drawMap(); };
+addEventListener('resize', drawMap);
+
 // ── Links ──────────────────────────────────────────────────────────────────
 
 /** Sends links. If they have new types, asks before adding those to the list. */
@@ -687,26 +1053,21 @@ submit('bulkForm', 'bulkResult', async () => {
 
 // ── Things ─────────────────────────────────────────────────────────────────
 
-async function find() {
-  needCollection();
-  const name = $('findName').value.trim();
+const moreThings = pages('thingCount', 'found', 'moreThings', 'thing', after => {
+  const match = $('findName').value.trim();
   const filter = readLabels($('findFilter').value);
-  const body = { limit: Number($('findLimit').value), ...(name && { name }), ...(Object.keys(filter).length && { filter }) };
-  const answer = await send('POST', '/find', body);
-  const parts = [...incomplete(answer), make('p', 'muted', answer.count ? count(answer.count, 'result') + '.' : 'Nothing found.')];
-  for (const thing of answer.results) {
-    const box = make('div', 'hit');
-    box.append(thingHead(thing));
-    const more = [thing.other_names && 'Also called ' + thing.other_names.join(', '), described(thing)].filter(Boolean).join(' · ');
-    if (more) box.append(make('div', 'muted', more));
-    parts.push(box);
-  }
-  $('found').replaceChildren(...parts);
-}
-$('findForm').onsubmit = async event => {
-  event.preventDefault();
-  try { await find(); } catch (err) { $('found').replaceChildren(make('p', 'error', err.message)); }
-};
+  const linked = $('findLinked').value;
+  return ['/things/list', { ...(match && { match }), ...(Object.keys(filter).length && { filter }), ...(linked && { linked: linked === 'yes' }), ...after }];
+}, thing => {
+  const box = make('div', 'hit');
+  box.append(thingHead(thing, count(thing.links, 'link')));
+  const more = [thing.other_names && 'Also called ' + thing.other_names.join(', '), described(thing), !thing.kept && 'Only mentioned by links'].filter(Boolean).join(' · ');
+  if (more) box.append(make('div', 'muted', more));
+  return box;
+});
+const loadThings = () => moreThings(true);
+$('findForm').onsubmit = event => { event.preventDefault(); loadThings(); };
+$('findLinked').onchange = loadThings;
 
 const editThing = id => run('thingResult', null, async () => {
   const { results } = await send('POST', '/find', { name: id, limit: 1 });
@@ -728,7 +1089,7 @@ async function deleteThing(thing, pressed) {
   try {
     await send('DELETE', '/things/' + part(thing.id));
     box.replaceChildren(make('p', 'muted', 'Deleted ' + called(thing) + ' and its links.'));
-    await refresh();
+    await refresh(undefined, true);
   } catch (err) {
     pressed.disabled = false;
     box.append(make('p', 'error', err.message));
@@ -748,6 +1109,7 @@ submit('thingForm', 'thingResult', async () => {
 function showTypes() {
   $('typeNames').replaceChildren(...about.types.map(each => new Option(each.description || '', each.type)));
   showFollow();
+  fillChoice('linkType', about.types.map(each => each.type));
   for (const id of ['mergeFrom', 'mergeInto']) {
     const kept = $(id).value;
     $(id).replaceChildren(new Option('Choose a type', ''), ...about.types.map(each => new Option(each.type, each.type)));
@@ -811,6 +1173,7 @@ submit('mergeForm', 'typeResult', async () => {
 
 function showSources() {
   $('sourceNames').replaceChildren(...about.sources.map(each => new Option('', each.source)));
+  fillChoice('linkFrom', about.sources.map(each => each.source));
   const rows = about.sources.map(({ source, links, updated_at }) => {
     const box = make('div', 'hit');
     const head = make('div', 'hit-head');

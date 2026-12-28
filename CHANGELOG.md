@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The browser page shows what is stored: every link and thing, and a map of them. Links can be picked by type, source or dates.
+- New requests for the same: `links/list` and `things/list`. See [API.md](API.md#looking-at-what-is-stored).
+
 ## 0.2.0
 
 - Errors have a fixed `code` as well as a message.

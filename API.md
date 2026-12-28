@@ -212,6 +212,49 @@ A match has every word asked for in one of its names, ignoring capitals and acce
 
 To list everything with some labels, leave out `name`: `{ "filter": { "kind": "machine" } }`. Those results are in order of id, without `exact`.
 
+## Looking at what is stored
+
+The browser page's Map, Links and Things tabs use these. Everything in the bodies is optional. To go on from an earlier answer, send its `next` as `after`. `total` is how many match, on all pages together.
+
+### POST /collections/:name/links/list
+
+```json
+{ "match": "acme", "type": "supplied by", "source": "stock-list", "state": "current", "among": ["acme", "pump-P9"], "limit": 100, "after": "17" }
+```
+
+- `match`: part of the id or a name of the thing at either end, ignoring capitals and accents in names.
+- `state`: `current`, `ended` or `not_started`. Without it, links with any dates are listed.
+- `among`: up to 10,000 ids. Only links with both ends among them are listed.
+- `limit`: 1 to 10,000. The default is 100.
+
+```json
+{ "complete": false, "stopped_by": "limit", "next": "18", "total": 3, "links": [
+  { "from": "pump-P9", "type": "supplied by", "to": "acme", "to_name": "Acme", "source": "stock-list", "since": "2024-03-01", "note": "Contract 118", "state": "current" }
+] }
+```
+
+A link that two sources have is listed twice, once for each.
+
+### POST /collections/:name/things/list
+
+Lists things in order of id, including ones that only links mention.
+
+```json
+{ "match": "dish", "filter": { "kind": "machine" }, "linked": true, "limit": 100, "after": "acme" }
+```
+
+- `match`: part of the id or a name. Unlike `find`, parts of words match.
+- `linked`: `true` for things with links, `false` for things without.
+
+```json
+{ "complete": true, "total": 1, "things": [
+  { "id": "dishwasher-X200", "name": "Dishwasher X200", "labels": { "kind": "machine" }, "links": 2, "kept": true }
+] }
+```
+
+- `links`: counts a link that two sources have twice.
+- `kept`: `true` if you sent the thing itself, so it stays when its last link goes.
+
 ## Questions
 
 All answers have:
