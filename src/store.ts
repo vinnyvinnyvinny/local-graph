@@ -55,6 +55,51 @@ export interface Thing {
   labels?: Labels;
 }
 
+/** Whether a link counts today. */
+export type LinkState = 'current' | 'ended' | 'not_started';
+
+/** Which stored links to list. */
+export interface LinkListing {
+  /** Part of the id or a name of either thing. */
+  match: string | null;
+  /** Ids. Both ends of a link must be among them. */
+  among: string[] | null;
+  type: string | null;
+  source: string | null;
+  state: LinkState | null;
+  after: number;
+  limit: number;
+}
+
+/** A link as one source gave it. */
+export interface StoredLink extends LinkId {
+  from_name?: string;
+  to_name?: string;
+  both_ways?: true;
+  source: string;
+  since?: string;
+  until?: string;
+  note?: string;
+  state: LinkState;
+}
+
+/** Which stored things to list. */
+export interface ThingListing {
+  /** Part of an id or name. */
+  match: string | null;
+  filter: Labels | null;
+  linked: boolean | null;
+  after: string | null;
+  limit: number;
+}
+
+export interface StoredThing extends Thing {
+  other_names?: string[];
+  links: number;
+  /** Whether it was sent itself, and so stays when its last link goes. */
+  kept: boolean;
+}
+
 export type Direction = 'out' | 'in' | 'both';
 
 /** Which links of a thing to look at. Null means all types, both ways. */
@@ -117,6 +162,9 @@ const SCHEMA = `
   CREATE INDEX links_type ON links(type_id);
 `;
 
+/** Matches text that has this in it, for LIKE with ESCAPE '\\'. */
+const containing = (text: string): string => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
 const asList = <T>(value: T | T[]): T[] => (Array.isArray(value) ? value : [value]);
 
 /** Every label in the filter must match. In lists, one item in common is enough. */
@@ -160,6 +208,8 @@ export class Store {
     mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    this.db.function('labels_match', { deterministic: true }, (labels, filter) =>
+      Number(matchesFilter(JSON.parse(String(labels)) as Labels, JSON.parse(String(filter)) as Labels)));
     const { user_version: version } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
     if (version > 1) throw new Error('The data was made by a newer version of local-graph');
     if (version === 0) {
@@ -530,6 +580,90 @@ export class Store {
       this.deleteLinks(collection, this.many<{ id: number }>('SELECT id FROM links WHERE from_thing = ? UNION SELECT id FROM links WHERE to_thing = ?', row, row).map(link => link.id));
       this.sql('DELETE FROM things WHERE id = ?').run(row);
     });
+  }
+
+  // ── Looking at what is stored ──────────────────────────────────────────────
+
+  /** Links once for each source that has them, in the order they were first sent. */
+  listLinks(collection: Collection, { match, among, type, source, state, after, limit }: LinkListing): { total: number; links: StoredLink[]; next: number | null } {
+    const today = this.today();
+    const where = ['t.collection_id = ?'];
+    const values: (string | number)[] = [collection.id];
+    if (type !== null) {
+      const row = this.typeRow(collection, type);
+      if (row === null) throw unlisted(collection, [type], 'To see the list, use GET LIST');
+      where.push('l.type_id = ?');
+      values.push(row);
+    }
+    if (source !== null) {
+      const row = this.sourceRow(collection, source);
+      if (row === null) throw new RequestError(404, 'unknown_source', `No source named ${source} in this collection`);
+      where.push('l.source_id = ?');
+      values.push(row);
+    }
+    if (match !== null) {
+      const things = `SELECT id FROM things WHERE collection_id = ? AND thing_id LIKE ? ESCAPE '\\'
+        UNION SELECT thing FROM names WHERE collection_id = ? AND key LIKE ? ESCAPE '\\'`;
+      where.push(`(l.from_thing IN (${things}) OR l.to_thing IN (${things}))`);
+      const wanted = [collection.id, containing(match), collection.id, containing(nameKey(match))];
+      values.push(...wanted, ...wanted);
+    }
+    if (among !== null) {
+      const things = 'SELECT id FROM things WHERE collection_id = ? AND thing_id IN (SELECT value FROM json_each(?))';
+      where.push(`l.from_thing IN (${things}) AND l.to_thing IN (${things})`);
+      const wanted = [collection.id, JSON.stringify(among)];
+      values.push(...wanted, ...wanted);
+    }
+    if (state === 'ended') where.push('l.until < ?');
+    if (state === 'not_started') where.push('l.since > ?');
+    if (state === 'current') where.push('(l.since IS NULL OR l.since <= ?) AND (l.until IS NULL OR l.until >= ?)');
+    if (state !== null) values.push(...(state === 'current' ? [today, today] : [today]));
+
+    const from = 'FROM links l JOIN types t ON t.id = l.type_id';
+    const { total } = this.one<{ total: number }>(`SELECT count(*) AS total ${from} WHERE ${where.join(' AND ')}`, ...values)!;
+    type Row = { id: number; from: string; from_name: string | null; type: string; to: string; to_name: string | null; both_ways: number; source: string; since: string | null; until: string | null; note: string | null };
+    // One extra shows whether there are more.
+    const rows = this.many<Row>(
+      `SELECT l.id, f.thing_id AS "from", f.name AS from_name, t.name AS type, g.thing_id AS "to", g.name AS to_name, l.both_ways, s.name AS source, l.since, l.until, l.note
+       ${from} JOIN things f ON f.id = l.from_thing JOIN things g ON g.id = l.to_thing JOIN sources s ON s.id = l.source_id
+       WHERE ${where.join(' AND ')} AND l.id > ? ORDER BY l.id LIMIT ?`,
+      ...values, after, limit + 1,
+    );
+    const links = rows.slice(0, limit).map(({ id: _id, both_ways, ...row }) => ({
+      ...(optional(row) as LinkId & { source: string }),
+      ...(both_ways && { both_ways: true as const }),
+      state: row.until !== null && row.until < today ? ('ended' as const) : row.since !== null && row.since > today ? ('not_started' as const) : ('current' as const),
+    }));
+    return { total, links, next: rows.length > limit ? rows[limit - 1]!.id : null };
+  }
+
+  /** Every thing, including ones that only links mention, in order of id. */
+  listThings(collection: Collection, { match, filter, linked, after, limit }: ThingListing): { total: number; things: StoredThing[]; more: boolean } {
+    const where = ['collection_id = ?'];
+    const values: (string | number)[] = [collection.id];
+    if (match !== null) {
+      where.push("(thing_id LIKE ? ESCAPE '\\' OR id IN (SELECT thing FROM names WHERE collection_id = ? AND key LIKE ? ESCAPE '\\'))");
+      values.push(containing(match), collection.id, containing(nameKey(match)));
+    }
+    if (filter !== null) {
+      where.push('labels_match(labels, ?)');
+      values.push(JSON.stringify(filter));
+    }
+    if (linked !== null) {
+      const has = '(EXISTS (SELECT 1 FROM links WHERE from_thing = things.id) OR EXISTS (SELECT 1 FROM links WHERE to_thing = things.id))';
+      where.push(linked ? has : `NOT ${has}`);
+    }
+    const { total } = this.one<{ total: number }>(`SELECT count(*) AS total FROM things WHERE ${where.join(' AND ')}`, ...values)!;
+    if (after !== null) {
+      where.push('thing_id > ?');
+      values.push(after);
+    }
+    const rows = this.many<{ id: number; kept: number; links: number }>(
+      `SELECT id, kept, (SELECT count(*) FROM links WHERE from_thing = things.id) + (SELECT count(*) FROM links WHERE to_thing = things.id) AS links
+       FROM things WHERE ${where.join(' AND ')} ORDER BY thing_id LIMIT ?`,
+      ...values, limit + 1,
+    );
+    return { total, things: rows.slice(0, limit).map(({ id, kept, links }) => ({ ...this.showNamed(id), links, kept: kept === 1 })), more: rows.length > limit };
   }
 
   // ── Reading ────────────────────────────────────────────────────────────────

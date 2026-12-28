@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { refusalReason } from './access.js';
 import { loadConfig, type Config } from './config.js';
 import { RequestError } from './errors.js';
-import { invalid, readConnected, readFind, readId, readLinks, readMerge, readName, readRemovals, readRename, readReplacement, readRoute, readShared, readThings, readTypes } from './input.js';
+import { invalid, readConnected, readFind, readId, readLinkListing, readLinks, readMerge, readName, readRemovals, readRename, readReplacement, readRoute, readShared, readThingListing, readThings, readTypes } from './input.js';
 import { keyRefusal } from './key.js';
 import { PAGE } from './page.js';
 import { Questions } from './questions.js';
@@ -179,6 +179,21 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
   server.delete<{ Params: { name: string; id: string } }>('/collections/:name/things/:id', async (request, reply) => {
     store.removeThing(request.params.name, request.params.id);
     return reply.status(204).send();
+  });
+
+  // ── Looking at what is stored ─────────────────────────────────────────────
+
+  // POSTs, so that ids and names stay out of addresses, which proxies may log.
+  server.post<Named>('/collections/:name/links/list', async request => {
+    const listing = readLinkListing(request.body);
+    const { total, links, next } = store.listLinks(store.get(request.params.name), listing);
+    return { complete: next === null, ...(next !== null && { stopped_by: 'limit', next: String(next) }), total, links };
+  });
+
+  server.post<Named>('/collections/:name/things/list', async request => {
+    const listing = readThingListing(request.body);
+    const { total, things, more } = store.listThings(store.get(request.params.name), listing);
+    return { complete: !more, ...(more && { stopped_by: 'limit', next: things.at(-1)!.id }), total, things };
   });
 
   // ── Questions ─────────────────────────────────────────────────────────────

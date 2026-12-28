@@ -1,6 +1,6 @@
 import { RequestError } from './errors.js';
 import type { ConnectedQuestion, RouteQuestion, SharedQuestion, Walk } from './questions.js';
-import type { Direction, Labels, LabelValue, LinkId, LinkInput, ThingInput, TypeInput } from './store.js';
+import type { Direction, Labels, LabelValue, LinkId, LinkInput, LinkListing, LinkState, ThingInput, ThingListing, TypeInput } from './store.js';
 
 const MAX_ID_LENGTH = 512;
 const MAX_NOTE_LENGTH = 2000;
@@ -9,6 +9,7 @@ const MAX_LIMIT = 10_000;
 const DEFAULT_LIMIT = 1000;
 const MAX_SHARED = 20;
 const MAX_LIST = 100;
+const DEFAULT_LISTED = 100;
 
 type Fields = Record<string, unknown>;
 
@@ -289,4 +290,42 @@ export function readFind(body: unknown): { name: string | null; filter: Labels |
   }
   if (typeof name !== 'string' || name.trim() === '' || name.length > MAX_ID_LENGTH) throw invalid(`name must be text of 1 to ${MAX_ID_LENGTH} characters`);
   return { name: name.trim(), filter, limit };
+}
+
+// ── Looking at what is stored ────────────────────────────────────────────────
+
+function readMatch(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value !== 'string' || value.trim() === '' || value.length > MAX_ID_LENGTH) throw invalid(`match must be text of 1 to ${MAX_ID_LENGTH} characters`);
+  return value.trim();
+}
+
+export function readLinkListing(body: unknown): LinkListing {
+  const fields = readFields(body ?? {}, 'The request');
+  onlyKnown(fields, ['match', 'among', 'type', 'source', 'state', 'after', 'limit'], 'the request');
+  const { among, type, source, state, after } = fields;
+  if (state !== undefined && state !== 'current' && state !== 'ended' && state !== 'not_started') throw invalid('state must be "current", "ended" or "not_started"');
+  if (after !== undefined && !(typeof after === 'string' && /^\d{1,15}$/.test(after))) throw invalid('after must be the "next" of an earlier answer');
+  return {
+    match: readMatch(fields['match']),
+    among: among === undefined ? null : readIds(among, 'among', 1, MAX_LIMIT),
+    type: type === undefined ? null : readId(type, 'type'),
+    source: source === undefined ? null : readId(source, 'source'),
+    state: (state as LinkState | undefined) ?? null,
+    after: Number(after ?? 0),
+    limit: readWhole(fields['limit'], 'limit', DEFAULT_LISTED, MAX_LIMIT),
+  };
+}
+
+export function readThingListing(body: unknown): ThingListing {
+  const fields = readFields(body ?? {}, 'The request');
+  onlyKnown(fields, ['match', 'filter', 'linked', 'after', 'limit'], 'the request');
+  const { linked, after } = fields;
+  return {
+    match: readMatch(fields['match']),
+    filter: readFilter(fields['filter']),
+    linked: linked === undefined ? null : readBoolean(linked, 'linked'),
+    after: after === undefined ? null : readId(after, 'after'),
+    limit: readWhole(fields['limit'], 'limit', DEFAULT_LISTED, MAX_LIMIT),
+  };
 }
