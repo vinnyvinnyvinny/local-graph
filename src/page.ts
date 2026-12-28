@@ -74,7 +74,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
 .map canvas{display:block;width:100%;height:480px;border:1px solid var(--border);border-radius:7px;cursor:grab;touch-action:none}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-muted);margin-top:8px}
 .legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
-[hidden]{display:none!important}
+[hidden],.read-only .write{display:none!important}
 </style>
 </head>
 <body>${KEY_FORM}
@@ -88,13 +88,13 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
     <h2>Collection</h2>
     <div class="row">
       <div class="grow" id="chooser" hidden><label for="collection">Name</label><select id="collection"></select></div>
-      <button class="btn quiet" id="newCollection">New…</button>
-      <button class="btn quiet" id="importOpen">Import…</button>
+      <button class="btn quiet write" id="newCollection">New…</button>
+      <button class="btn quiet write" id="importOpen">Import…</button>
       <a class="btn quiet" id="export" download hidden>Export</a>
-      <button class="btn quiet" id="deleteCollection" hidden>Delete…</button>
+      <button class="btn quiet write" id="deleteCollection" hidden>Delete…</button>
     </div>
     <p class="muted gap" id="counts"></p>
-    <form id="importForm" class="gap" hidden>
+    <form id="importForm" class="gap write" hidden>
       <div class="row">
         <div class="grow"><label for="file">Exported file</label><input type="file" id="file" accept=".jsonl"></div>
         <div class="grow"><label for="importName">Import as</label><input id="importName" autocomplete="off" spellcheck="false"></div>
@@ -184,7 +184,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       <div class="gap" id="linkList"></div>
       <button class="btn quiet full gap" id="moreLinks" hidden>Show more</button>
     </section>
-    <section class="card">
+    <section class="card write">
       <h2>Add or change a link</h2>
       <form id="linkForm">
         <div class="row">
@@ -206,7 +206,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       </form>
       <p class="gap" id="linkResult" role="status"></p>
     </section>
-    <section class="card">
+    <section class="card write">
       <h2>Add many links</h2>
       <form id="bulkForm">
         <div class="row">
@@ -239,7 +239,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       <div class="gap" id="found"></div>
       <button class="btn quiet full gap" id="moreThings" hidden>Show more</button>
     </section>
-    <section class="card">
+    <section class="card write">
       <h2>Add or change a thing</h2>
       <form id="thingForm">
         <div class="row">
@@ -263,7 +263,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       <div id="typeList"></div>
       <p class="gap" id="typeResult" role="status"></p>
     </section>
-    <section class="card">
+    <section class="card write">
       <h2>Add or describe a type</h2>
       <form id="typeForm">
         <div class="row">
@@ -273,7 +273,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
         </div>
       </form>
     </section>
-    <section class="card">
+    <section class="card write">
       <h2>Merge two types</h2>
       <form id="mergeForm">
         <div class="row">
@@ -329,6 +329,8 @@ function button(text, about, action, className = 'tiny') {
   element.onclick = action;
   return element;
 }
+/** A button that changes something, which a read-only key hides. */
+const change = (text, about, action) => button(text, about, action, 'tiny write');
 function say(id, message, isError) {
   $(id).className = 'gap ' + (isError ? 'error' : 'muted');
   $(id).textContent = message;
@@ -385,10 +387,13 @@ function readLabels(text) {
 /** "keep" leaves the open tab's list as it is, for when it says what was just done. */
 async function refresh(choose, keep) {
   try {
-    const [health, list] = await Promise.all([call('GET', '/health'), call('GET', '/collections')]);
+    const [health, list, access] = await Promise.all([call('GET', '/health'), call('GET', '/collections'), call('GET', '/access')]);
     $('version').textContent = 'v' + health.version;
     $('dot').className = 'dot ok';
-    $('status').textContent = 'Ready';
+    // A read-only key can't use anything marked "write", so that is hidden.
+    const readOnly = access.access === 'read_only';
+    document.body.classList.toggle('read-only', readOnly);
+    $('status').textContent = readOnly ? 'Read only' : 'Ready';
     known = list.collections.map(each => each.name);
   } catch (err) {
     $('dot').className = 'dot err';
@@ -407,7 +412,7 @@ async function refresh(choose, keep) {
   const answer = known.includes(name) ? await call('GET', at(name)).catch(() => null) : null;
   if (name !== current) return;
   about = answer || { things: 0, links: 0, unlinked: 0, types: [], sources: [] };
-  $('counts').textContent = !name ? 'Nothing stored yet. Make a new collection, or import an exported file.'
+  $('counts').textContent = !name ? 'Nothing stored yet.' + (document.body.classList.contains('read-only') ? '' : ' Make a new collection, or import an exported file.')
     : !answer ? 'This is empty. It is saved when you add something to it.'
     : count(about.things, 'thing') + ' and ' + count(about.links, 'link') + (about.unlinked ? ', with ' + count(about.unlinked, 'thing') + ' not linked to anything' : '') + '.';
   showTypes();
@@ -565,7 +570,7 @@ function linkLine(link) {
     const name = link.from + ' ' + link.type + ' ' + link.to + ', from ' + source;
     row.append(
       make('span', '', text),
-      button('Edit', 'Edit ' + name, () => {
+      change('Edit', 'Edit ' + name, () => {
         for (const id of ['from', 'type', 'to']) $(id).value = link[id];
         $('reads').value = link.both_ways ? 'both' : '';
         $('linkSource').value = source;
@@ -574,7 +579,7 @@ function linkLine(link) {
         open('links');
         $('note').focus();
       }),
-      button('Remove', 'Remove ' + name, async event => {
+      change('Remove', 'Remove ' + name, async event => {
         if (!confirm('Remove "' + link.from + ' ' + link.type + ' ' + link.to + '" from the source ' + source + '?')) return;
         event.target.disabled = true;
         try {
@@ -603,8 +608,8 @@ function thingHead(thing, extra) {
   if (extra) side.append(make('span', 'muted', extra));
   side.append(
     button('Links', 'Show the links of ' + called(thing), () => showLinksOf(thing.id)),
-    button('Edit', 'Edit ' + called(thing), () => editThing(thing.id)),
-    button('Delete', 'Delete ' + called(thing), event => deleteThing(thing, event.target)),
+    change('Edit', 'Edit ' + called(thing), () => editThing(thing.id)),
+    change('Delete', 'Delete ' + called(thing), event => deleteThing(thing, event.target)),
   );
   head.append(make('span', '', called(thing)), side);
   return head;
@@ -937,7 +942,7 @@ function showPicked() {
     make('span', 'muted', count(picked.links, 'link') + ' here'),
     button('Look around', 'Show what is around ' + called(picked), () => { $('centre').value = id; loadMap(); }),
     button('Links', 'Show the links of ' + called(picked), () => showLinksOf(id)),
-    button('Edit', 'Edit ' + called(picked), () => editThing(id)),
+    change('Edit', 'Edit ' + called(picked), () => editThing(id)),
   );
   head.append(make('span', '', called({ id, name })), side);
   box.append(head);
@@ -1119,7 +1124,7 @@ function showTypes() {
     const box = make('div', 'hit');
     const head = make('div', 'hit-head');
     const side = make('div', 'actions');
-    const remove = button('Delete', 'Delete the type ' + type, () => run('typeResult', null, async () => {
+    const remove = change('Delete', 'Delete the type ' + type, () => run('typeResult', null, async () => {
       if (!confirm('Delete the type "' + type + '"?')) return;
       await send('DELETE', '/types/' + part(type));
       await refresh();
@@ -1129,8 +1134,8 @@ function showTypes() {
     if (links > 0) remove.title = 'Its links have to be removed first';
     side.append(
       make('span', 'muted', count(links, 'link')),
-      button('Describe', 'Describe the type ' + type, () => { $('typeName').value = type; $('typeAbout').value = description || ''; $('typeAbout').focus(); }),
-      button('Rename', 'Rename the type ' + type, () => run('typeResult', null, async () => {
+      change('Describe', 'Describe the type ' + type, () => { $('typeName').value = type; $('typeAbout').value = description || ''; $('typeAbout').focus(); }),
+      change('Rename', 'Rename the type ' + type, () => run('typeResult', null, async () => {
         const to = prompt('New name for "' + type + '". Its links change too.', type)?.trim();
         if (!to || to === type) return;
         await send('POST', '/types/rename', { from: type, to });
@@ -1180,8 +1185,8 @@ function showSources() {
     const side = make('div', 'actions');
     side.append(
       make('span', 'muted', count(links, 'link')),
-      button('Replace', 'Replace the links from ' + source, () => { $('bulkSource').value = source; $('bulkMode').value = 'replace'; $('bulkMode').onchange(); open('links'); $('bulk').focus(); }),
-      button('Delete', 'Delete the source ' + source, () => run('sourceResult', null, async () => {
+      change('Replace', 'Replace the links from ' + source, () => { $('bulkSource').value = source; $('bulkMode').value = 'replace'; $('bulkMode').onchange(); open('links'); $('bulk').focus(); }),
+      change('Delete', 'Delete the source ' + source, () => run('sourceResult', null, async () => {
         if (!confirm('Delete the source ' + source + ' and its ' + count(links, 'link') + '? This cannot be undone.')) return;
         await send('DELETE', '/sources/' + part(source));
         await refresh();

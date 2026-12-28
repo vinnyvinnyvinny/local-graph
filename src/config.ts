@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { checkKeys } from './access-level.js';
 import { readKey } from './key.js';
 
 export interface Config {
@@ -9,6 +10,8 @@ export interface Config {
   allowedHosts: string[];
   /** If set, every request except for the page and /health needs it. */
   apiKey: string | null;
+  /** If set, this key can use only the requests that change nothing. */
+  readApiKey: string | null;
   /** Where the day starts and ends, for links with dates. */
   timeZone: string;
   /** Largest ordinary request, in MB. */
@@ -37,12 +40,14 @@ function timeZone(env: NodeJS.ProcessEnv, name: string): string {
 
 /** Throws if a setting is invalid, so a mistake stops the service instead of being ignored. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const keys = { apiKey: readKey('API_KEY', env['API_KEY']), readApiKey: readKey('READ_API_KEY', env['READ_API_KEY']) };
+  checkKeys(keys);
   return {
     port: wholeNumber(env, 'PORT', 9875, 65535),
     host: env['HOST'] || '127.0.0.1',
     dataDir: env['GRAPH_DATA_DIR'] || join(homedir(), '.local-graph'),
     allowedHosts: (env['ALLOWED_HOSTS'] ?? '').split(',').map(h => h.trim()).filter(Boolean),
-    apiKey: readKey('API_KEY', env['API_KEY']),
+    ...keys,
     timeZone: timeZone(env, 'GRAPH_TIME_ZONE'),
     maxRequestMb: wholeNumber(env, 'GRAPH_MAX_REQUEST_MB', 50, 1024),
     maxImportMb: wholeNumber(env, 'GRAPH_MAX_IMPORT_MB', 256, 1024),
