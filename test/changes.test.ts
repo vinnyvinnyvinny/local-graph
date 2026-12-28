@@ -385,3 +385,35 @@ describe('export and import', () => {
     expect((await readExport(parts())).links.get('stock-list')!.map(link => link.note)).toContain('Договор 長🔧');
   });
 });
+
+describe('problems', () => {
+  it('have a message and a fixed code', async () => {
+    const service = await shop();
+    const file = (await service.call('GET', '/collections/shop/export')).text;
+    const cases = [
+      ['GET', '/nowhere', undefined, 404, 'not_found'],
+      ['GET', '/collections/none', undefined, 404, 'unknown_collection'],
+      ['DELETE', '/collections/shop/sources/none', undefined, 404, 'unknown_source'],
+      ['DELETE', '/collections/shop/things/none', undefined, 404, 'unknown_thing'],
+      ['DELETE', '/collections/shop/types/none', undefined, 404, 'unknown_type'],
+      ['DELETE', '/collections/shop/types/fits', undefined, 409, 'type_in_use'],
+      ['POST', '/collections/shop/types/rename', { from: 'fits', to: 'supplied by' }, 409, 'type_exists'],
+      ['POST', '/collections/shop/connected', { from: 'acme', follow: { nothing: 'in' } }, 400, 'unknown_type'],
+      ['POST', '/collections/shop/connected', {}, 400, 'invalid_request'],
+      ['POST', '/collections/shop/import', file, 409, 'collection_exists'],
+    ] as const;
+    for (const [method, url, body, status, code] of cases) expect(await service.call(method, url, body)).toMatchObject({ status, body: { error: expect.any(String), code } });
+  });
+
+  it('do not include a delete that says it is JSON', async () => {
+    const service = await shop();
+    const server = await buildServer({ dataDir: service.dir, apiKey: null, allowedHosts: [] });
+    const headers = { 'content-type': 'application/json' };
+    for (const url of ['/collections/shop/things/acme', '/collections/shop/sources/stock-list', '/collections/shop']) {
+      expect((await server.inject({ method: 'DELETE', url, headers })).statusCode).toBe(204);
+    }
+    const empty = await server.inject({ method: 'PUT', url: '/collections/shop/types', headers });
+    expect([empty.statusCode, empty.json().code]).toEqual([400, 'invalid_request']);
+    await server.close();
+  });
+});

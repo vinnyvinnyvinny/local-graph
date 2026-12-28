@@ -10,7 +10,7 @@ A small graph store for your app: it remembers how things are connected, and ans
 In a new folder:
 
 ```bash
-curl -fO https://raw.githubusercontent.com/vinnyvinnyvinny/local-graph/v0.1.0/docker-compose.yml
+curl -fO https://raw.githubusercontent.com/vinnyvinnyvinny/local-graph/v0.2.0/docker-compose.yml
 docker compose up -d
 ```
 
@@ -42,7 +42,7 @@ curl http://localhost:9875/collections/shop/connected -H 'Content-Type: applicat
   -d '{ "from": "acme", "steps": 2, "follow": { "supplied by": "in", "fits": "out" } }'
 ```
 
-Every request is described in [API.md](API.md).
+Every request is described in [API.md](API.md), along with [what stays the same](API.md#what-stays-the-same) between versions.
 
 ## Is it what you need?
 
@@ -92,7 +92,7 @@ curl http://localhost:9878/collections/recalls/search -H 'Content-Type: applicat
   -d '{ "query": "safety recall", "filter": { "machines": ["dishwasher-X200"] }, "limit": 1000 }'
 ```
 
-The search returns up to 1,000 notices, best matches first. The answer says `"more": true` if there are others, and `"complete": false` if some can't be searched yet. This needs local-search 0.4 or later.
+The search returns up to 1,000 notices, best matches first. The answer says `"complete": true` if that is all of them. If not, `stopped_by` says why. This needs local-search 0.5 or later.
 
 Search alone could miss a notice that never mentions Acme. Links alone can't read the notices. Doing both in your own database means adding an embedding model, vector search, and keeping the embeddings up to date.
 
@@ -194,6 +194,8 @@ It handles one request at a time, so others wait while a large update is saved.
 
 ## Development
 
+Its errors, field names and settings follow [the rules that all of local-ai-kit's tools share](https://github.com/vinnyvinnyvinny/local-ai-kit/blob/main/CONVENTIONS.md).
+
 Needs Node.js 24 and pnpm 11.
 
 ```bash
@@ -206,7 +208,10 @@ To test an image:
 ```bash
 docker build -t local-graph:dev .
 scripts/smoke-test.sh local-graph:dev
+scripts/test-upgrade.sh local-graph:dev
 ```
+
+The second one stores data with every earlier release, and checks that the image opens it all.
 
 To run your changes beside an installed copy, on port 9975:
 

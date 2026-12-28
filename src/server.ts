@@ -37,24 +37,31 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
   const questions = new Questions(store, maxWork);
   const server = Fastify({ logger: false, bodyLimit: config.maxRequestMb * MB, routerOptions: { maxParamLength: MAX_PARAM_LENGTH } });
 
+  // Some HTTP helpers say that every request is JSON, even one with nothing in it, such as a delete.
+  const parseJson = server.getDefaultJsonParser('error', 'error');
+  server.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (body.length === 0) done(null, undefined);
+    else void parseJson(request, body as string, done);
+  });
+
   server.addHook('onRequest', async (request, reply) => {
     const reason = refusalReason(request.headers.host, request.headers.origin, config.allowedHosts);
-    if (reason) throw new RequestError(403, reason);
+    if (reason) throw new RequestError(403, 'forbidden', reason);
     const needsKey = keyRefusal(config.apiKey, request.routeOptions.url, request.headers.authorization);
     if (needsKey) {
       reply.header('www-authenticate', 'Bearer');
-      throw new RequestError(401, needsKey);
+      throw new RequestError(401, 'invalid_api_key', needsKey);
     }
   });
 
   server.setErrorHandler((err: FastifyError | RequestError, _request, reply) => {
-    if (err instanceof RequestError) return reply.status(err.status).send({ error: err.message, ...err.details });
+    if (err instanceof RequestError) return reply.status(err.status).send({ error: err.message, code: err.code, ...err.details });
     // Fastify's own refusals, such as for a body that is not JSON.
-    if ('statusCode' in err && err.statusCode && err.statusCode < 500) return reply.status(err.statusCode).send({ error: err.message });
+    if ('statusCode' in err && err.statusCode && err.statusCode < 500) return reply.status(err.statusCode).send({ error: err.message, code: 'invalid_request' });
     console.error(`[graph] ${err.message}`);
-    return reply.status(500).send({ error: 'Something went wrong. The service log says more' });
+    return reply.status(500).send({ error: 'Something went wrong. The service log says more', code: 'internal_error' });
   });
-  server.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'Unknown address' }));
+  server.setNotFoundHandler((_request, reply) => reply.status(404).send({ error: 'Unknown address', code: 'not_found' }));
 
   // Logs must never include ids, names, notes or questions.
   server.addHook('onResponse', async (request: FastifyRequest, reply: FastifyReply) => {
@@ -217,11 +224,11 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
       const name = readName(request.params.name);
       const { mode = null } = request.query;
       if (mode !== null && mode !== 'merge' && mode !== 'replace') throw invalid('mode must be merge or replace');
-      if (!mode && store.find(name)) throw new RequestError(409, `Collection ${name} already exists. To import into it, add ?mode=merge or ?mode=replace`);
-      if (importing) throw new RequestError(409, 'Another import is running. Try again when it has finished');
+      if (!mode && store.find(name)) throw new RequestError(409, 'collection_exists', `Collection ${name} already exists. To import into it, add ?mode=merge or ?mode=replace`);
+      if (importing) throw new RequestError(409, 'import_in_progress', 'Another import is running. Try again when it has finished');
       importing = true;
       try {
-        const tooLarge = new RequestError(413, `The file is over ${config.maxImportMb} MB. GRAPH_MAX_IMPORT_MB can raise this`);
+        const tooLarge = new RequestError(413, 'file_too_large', `The file is over ${config.maxImportMb} MB. GRAPH_MAX_IMPORT_MB can raise this`);
         if (Number(request.headers['content-length']) > config.maxImportMb * MB) throw tooLarge;
         const body = async function* (): AsyncGenerator<Buffer> {
           let bytes = 0;

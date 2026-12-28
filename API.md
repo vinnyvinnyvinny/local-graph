@@ -2,19 +2,45 @@
 
 Base URL: `http://localhost:9875`
 
-Bodies are JSON. Errors look like `{ "error": "What went wrong" }`. Misspelt field names are refused, not ignored.
+Bodies are JSON. Errors look like `{ "error": "What went wrong", "code": "unknown_collection" }`. The message is for people, and `code` is for your app. Misspelt field names are refused, not ignored.
 
-| Status | Meaning |
-|---|---|
-| `400` | Something in the request is wrong |
-| `401` | The service has an `API_KEY`, and the request didn't send it. Every request except `GET /` and `GET /health` needs it, as `Authorization: Bearer YOUR_KEY` |
-| `403` | The `Host` or `Origin` isn't allowed: see `ALLOWED_HOSTS` |
-| `404` | No such collection, source, type or thing |
-| `409` | The collection or type already exists, the type is still used, a merge needs a choice, or another import is running |
-| `413` | The request is too large |
-| `503` | Only from `/health`: the database can't be read |
+| Status | `code` | Meaning |
+|---|---|---|
+| `400` | `invalid_request`, `unknown_type` | Something in the request is wrong |
+| `401` | `invalid_api_key` | The service has an `API_KEY`, and the request didn't send it. Every request except `GET /` and `GET /health` needs it, as `Authorization: Bearer YOUR_KEY` |
+| `403` | `forbidden` | The `Host` or `Origin` isn't allowed: see `ALLOWED_HOSTS` |
+| `404` | `unknown_collection`, `unknown_source`, `unknown_type`, `unknown_thing`, `not_found` | No such collection, source, type, thing or address |
+| `409` | `collection_exists`, `type_exists`, `type_in_use`, `merge_conflict`, `import_in_progress` | The collection or type already exists, the type is still used, a merge needs a choice, or another import is running |
+| `413` | `file_too_large` for an import, otherwise `invalid_request` | The request is too large |
+| `500` | `internal_error` | Something else went wrong. The service's log says more |
+| `503` | | Only from `/health`: the database can't be read |
 
 Ids, types, sources and names are text of 1 to 512 characters, without spaces at either end. Capitals matter in ids, types and sources. Encode special characters in addresses.
+
+## What stays the same
+
+**This is the promise from version 1.0.0 on.** Until then, a new version can still change anything here, and the [changelog](CHANGELOG.md) says so.
+
+Anything that would break an app written for 1.0.0 waits for 2.0.0. That covers:
+
+- **Requests:** their addresses, fields, defaults and limits. A limit can go up, but not down.
+- **Answers:** their fields and what they mean, and the statuses and codes in the table above.
+- **Settings:** the names and defaults in the README's [Settings](README.md#settings), port 9875, and the `/data` folder in the Docker image.
+- **Your data:** a new version opens what any older one stored, and imports any older one's exported files.
+
+**Versions such as 1.1.0 can add things,** so write your app to allow for them:
+
+- Answers can have new fields. Ignore any you don't know.
+- Requests can have new optional fields, and there can be new addresses.
+
+**These can change at any time:**
+
+- The wording of error messages. Go by `code`.
+- The browser page, the logs, speed and memory use.
+- The database file itself. Use the API or an export to read your data, not the file.
+- Which routes are given when there are more than five equally short ones, and how much a question can look through before it stops. `complete` always says if it did.
+
+**Going back to an older version isn't promised.** It may refuse to open data that a newer one has used. Export your collections before updating if you may want to go back.
 
 ## Collections
 
@@ -109,7 +135,7 @@ A link that goes both ways is the same whichever end comes first, so answers can
 If any type isn't on the list, the whole request is refused with `400`, and nothing is saved:
 
 ```json
-{ "error": "Not on this collection's list of types: \"freind of\". …", "unknown_types": ["freind of"] }
+{ "error": "Not on this collection's list of types: \"freind of\". …", "code": "unknown_type", "unknown_types": ["freind of"] }
 ```
 
 To add new types along with the links, add `"allow_new_types": true` to either request below. The answer then lists the ones it added, in `new_types`.
@@ -162,7 +188,7 @@ A thing appears when a link mentions it, and goes when its last link does. One t
 { "things": [ { "id": "theodore", "name": "Theodore Hart", "other_names": ["Theo"], "labels": { "kind": "person" } } ] }
 ```
 
-Everything but `id` is optional. Sending a thing again replaces its names and labels, and doesn't touch its links. Labels are text, numbers, true or false, or lists of those.
+Answers `{ "things": 1 }`, the number sent. Everything but `id` is optional. Sending a thing again replaces its names and labels, and doesn't touch its links. Labels are text, numbers, true or false, or lists of those.
 
 ### DELETE /collections/:name/things/:id
 
@@ -192,6 +218,8 @@ All answers have:
 
 - `complete`: whether this is every match among the links you sent, within what you asked.
 - `stopped_by`, if it isn't: `limit`, or `work` if there were too many links to look through.
+
+local-search uses the same two fields, from its version 0.5 on.
 
 If `follow` has a type that isn't on the collection's list, the question is refused with `400`, and `unknown_types` names it.
 
@@ -290,7 +318,7 @@ Answers `{ "types": 2, "things": 3, "links": 5 }`. A damaged or incomplete file 
 ## GET /health
 
 ```json
-{ "status": "ok", "version": "0.1.0" }
+{ "status": "ok", "version": "0.2.0" }
 ```
 
 This reads the database each time. If it can't be read, or its file is gone, the answer is `503`, with `"status": "error"`. With Docker, the container then shows as unhealthy.

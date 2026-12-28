@@ -33,3 +33,4 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build -t local-graph:ci .
       - run: scripts/smoke-test.sh local-graph:ci
+      - run: scripts/test-upgrade.sh local-graph:ci

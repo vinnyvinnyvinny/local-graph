@@ -1,7 +1,10 @@
 /** A problem reported to the caller as it is. */
 export class RequestError extends Error {
-  /** @param details more fields for the answer, for an app to act on */
-  constructor(readonly status: number, message: string, readonly details: Record<string, unknown> = {}) {
+  /**
+   * @param code a fixed name for the problem, for an app to act on
+   * @param details more fields for the answer
+   */
+  constructor(readonly status: number, readonly code: string, message: string, readonly details: Record<string, unknown> = {}) {
     super(message);
   }
 }
