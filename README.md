@@ -89,10 +89,10 @@ The tests ask thousands of random questions, and compare each answer with a deli
 
 ```bash
 curl http://localhost:9878/collections/recalls/search -H 'Content-Type: application/json' \
-  -d '{ "query": "safety recall", "filter": { "machines": ["dishwasher-X200"] } }'
+  -d '{ "query": "safety recall", "filter": { "machines": ["dishwasher-X200"] }, "limit": 1000 }'
 ```
 
-The search returns up to 100 notices, so unlike the list of machines, it may not be complete.
+The search returns up to 1,000 notices, best matches first. The answer says `"more": true` if there are others, and `"complete": false` if some can't be searched yet. This needs local-search 0.4 or later.
 
 Search alone could miss a notice that never mentions Acme. Links alone can't read the notices. Doing both in your own database means adding an embedding model, vector search, and keeping the embeddings up to date.
 

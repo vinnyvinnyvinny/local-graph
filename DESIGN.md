@@ -151,7 +151,7 @@ Complete lists are the main reason to use this, so every answer says whether it 
 - **Built like the others:** TypeScript, Fastify and Vitest, with the same access rules, a page for trying it, and logs that never contain ids, names or notes.
 - **Settings in the kit:** `GRAPH_COPIES`, `GRAPH_PORT` and `GRAPH_MEMORY_LIMIT`, like the other tools.
 - **Backups matter.** Like local-search, this holds an app's data, and `docker compose down -v` would delete it. The README must say so, and show how to back up with an export.
-- **With local-search:** get a list of ids here, then use it in a search `filter`. For "Any recalls affecting Acme's machines?", store each recall in local-search with a label such as `"machines": ["dishwasher-X200"]`, then search with `"filter": { "machines": [the ids from here] }`. A recall matches if it has any of them. Don't use the search's `ids` field, which takes document ids. A search returns 100 documents at most, so that second answer may not be a full list.
+- **With local-search:** get a list of ids here, then use it in a search `filter`. For "Any recalls affecting Acme's machines?", store each recall in local-search with a label such as `"machines": ["dishwasher-X200"]`, then search with `"filter": { "machines": [the ids from here] }`. A recall matches if it has any of them. Don't use the search's `ids` field, which takes document ids. A search returns 5 documents unless `limit` asks for more, up to 1,000, and says in `more` whether it left any out.
 - **Small:** no model, and nothing to download.
 
 ## Not in the first version
