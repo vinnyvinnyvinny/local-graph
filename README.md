@@ -42,7 +42,7 @@ curl http://localhost:9875/collections/shop/connected -H 'Content-Type: applicat
   -d '{ "from": "acme", "steps": 2, "follow": { "supplied by": "in", "fits": "out" } }'
 ```
 
-Every request is described in [API.md](API.md).
+Every request is described in [API.md](API.md), along with [what stays the same](API.md#what-stays-the-same) between versions.
 
 ## Is it what you need?
 
@@ -206,7 +206,10 @@ To test an image:
 ```bash
 docker build -t local-graph:dev .
 scripts/smoke-test.sh local-graph:dev
+scripts/test-upgrade.sh local-graph:dev
 ```
+
+The second one stores data with every earlier release, and checks that the image opens it all.
 
 To run your changes beside an installed copy, on port 9975:
 

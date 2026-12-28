@@ -16,6 +16,31 @@ Bodies are JSON. Errors look like `{ "error": "What went wrong" }`. Misspelt fie
 
 Ids, types, sources and names are text of 1 to 512 characters, without spaces at either end. Capitals matter in ids, types and sources. Encode special characters in addresses.
 
+## What stays the same
+
+**This is the promise from version 1.0.0 on.** Until then, a new version can still change anything here, and the [changelog](CHANGELOG.md) says so.
+
+Anything that would break an app written for 1.0.0 waits for 2.0.0. That covers:
+
+- **Requests:** their addresses, fields, defaults and limits. A limit can go up, but not down.
+- **Answers:** their fields and what they mean, and the status codes in the table above.
+- **Settings:** the names and defaults in the README's [Settings](README.md#settings), port 9875, and the `/data` folder in the Docker image.
+- **Your data:** a new version opens what any older one stored, and imports any older one's exported files.
+
+**Versions such as 1.1.0 can add things,** so write your app to allow for them:
+
+- Answers can have new fields. Ignore any you don't know.
+- Requests can have new optional fields, and there can be new addresses.
+
+**These can change at any time:**
+
+- The wording of error messages. Go by the status code.
+- The browser page, the logs, speed and memory use.
+- The database file itself. Use the API or an export to read your data, not the file.
+- Which routes are given when there are more than five equally short ones, and how much a question can look through before it stops. `complete` always says if it did.
+
+**Going back to an older version isn't promised.** It may refuse to open data that a newer one has used. Export your collections before updating if you may want to go back.
+
 ## Collections
 
 A collection is a separate set of links. It is created when first used. Names can have up to 100 letters, numbers, dots, dashes and underscores.
@@ -162,7 +187,7 @@ A thing appears when a link mentions it, and goes when its last link does. One t
 { "things": [ { "id": "theodore", "name": "Theodore Hart", "other_names": ["Theo"], "labels": { "kind": "person" } } ] }
 ```
 
-Everything but `id` is optional. Sending a thing again replaces its names and labels, and doesn't touch its links. Labels are text, numbers, true or false, or lists of those.
+Answers `{ "things": 1 }`, the number sent. Everything but `id` is optional. Sending a thing again replaces its names and labels, and doesn't touch its links. Labels are text, numbers, true or false, or lists of those.
 
 ### DELETE /collections/:name/things/:id
 
@@ -192,6 +217,8 @@ All answers have:
 
 - `complete`: whether this is every match among the links you sent, within what you asked.
 - `stopped_by`, if it isn't: `limit`, or `work` if there were too many links to look through.
+
+In local-search, `complete` means something else: that all the text can be searched. There, `more` says whether `limit` left any out.
 
 If `follow` has a type that isn't on the collection's list, the question is refused with `400`, and `unknown_types` names it.
 
