@@ -2,13 +2,13 @@
 
 This was first called local-links. It was renamed because that sounded like bookmarks, and "graph" is the usual word among developers for things and the links between them.
 
-**Status:** version 0.1.0 is built, 27 December 2026, but not released. [API.md](API.md) has every request in full. Where the two differ, API.md is right.
+**Status:** version 0.1.0 was released on 28 December 2026. [API.md](API.md) has every request in full. Where the two differ, API.md is right.
 
 ## Summary
 
 A small service that remembers how things are connected, and answers exact questions about it. An app sends it links, such as "pump P9 fits dishwasher X200", then asks what is connected, how, and what is shared.
 
-It is meant as the fifth service in local-ai-kit. It needs no AI model, and works alone or beside local-search.
+It is the fifth service in local-ai-kit. It needs no AI model, and works alone or beside local-search.
 
 **Aim:** complete, checkable answers about connections, without the app builder writing the storage, updating and route-finding.
 
@@ -147,7 +147,7 @@ Complete lists are the main reason to use this, so every answer says whether it 
 
 ## Fitting in with the kit
 
-- **Address:** `http://local-graph:9875`. The others use 9876 to 9879, so this is the nearest free port. The kit's tests would use 19875.
+- **Address:** `http://local-graph:9875`. The others use 9876 to 9879, so this is the nearest free port. The kit's tests use 19875.
 - **Built like the others:** TypeScript, Fastify and Vitest, with the same access rules, a page for trying it, and logs that never contain ids, names or notes.
 - **Settings in the kit:** `GRAPH_COPIES`, `GRAPH_PORT` and `GRAPH_MEMORY_LIMIT`, like the other tools.
 - **Backups matter.** Like local-search, this holds an app's data, and `docker compose down -v` would delete it. The README must say so, and show how to back up with an export.
@@ -165,7 +165,7 @@ Complete lists are the main reason to use this, so every answer says whether it 
 
 ## What was not checked first
 
-The first plan was to start with 20 real questions, then to compare it with existing tools, and to build it only if both showed a need. Both were skipped on 27 December 2026, because it is meant for other developers as well as our own apps, and the questions only measured one app. The 20 questions are now a test of what was built.
+The first plan was to start with 20 real questions, then to compare it with existing tools, and to build it only if both showed a need. Both were skipped on 27 December 2026, because it is meant for other developers as well as our own apps, and the questions only measured one app. The 20 questions became a test of what was built.
 
 So whether developers would choose it over these is still not known:
 
@@ -185,10 +185,8 @@ The LiteGraph row comes from its documentation, as it was on 27 December 2026. I
 2. Small random sets of links, about 6,000 questions in all, checked against a deliberately simple version of the same questions.
 3. Loops, very well-connected things, repeated links, shared names, ended links, deletions, failed updates and restarts.
 4. Speed with 10,000, 100,000 and 1 million links, some of them very well connected.
+5. 20 real questions, on a copy of an existing assistant's links, 28 December 2026. It answered 17 correctly. The other three were wrong or incomplete because of facts missing from the links, and in one case also because of how the test picked out trips.
 
-## Still to do
+## Still to decide
 
-1. The 20 real questions, on a copy of an existing assistant's links.
-2. Release 0.1.0, then add `links/` to local-ai-kit.
-
-Whether the assistant uses it is a separate decision, for later. It would need its own check on which agents can ask what.
+Whether that assistant uses it. It would need its own check on which agents can ask what.

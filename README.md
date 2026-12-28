@@ -98,7 +98,7 @@ Search alone could miss a notice that never mentions Acme. Links alone can't rea
 
 **You bring the language model.** None of these reasons or writes answers. With local-graph, your model can be given exact facts and where they came from, instead of having to guess how things are connected.
 
-The services also work the same way: JSON over HTTP, a page to try each one, the same optional API key, and data that stays on your computer. local-graph isn't part of the kit's own setup yet, so for now, start it on its own as above.
+The services also work the same way: JSON over HTTP, a page to try each one, the same optional API key, and data that stays on your computer. From version 0.6, the kit can start local-graph along with the others, or on its own.
 
 ## What to know
 
