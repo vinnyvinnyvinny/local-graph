@@ -10,7 +10,7 @@ A small graph store for your app: it remembers how things are connected, and ans
 In a new folder:
 
 ```bash
-curl -fO https://raw.githubusercontent.com/vinnyvinnyvinny/local-graph/v0.2.0/docker-compose.yml
+curl -fO https://raw.githubusercontent.com/vinnyvinnyvinny/local-graph/v0.3.0/docker-compose.yml
 docker compose up -d
 ```
 

@@ -370,7 +370,7 @@ Answers `{ "types": 2, "things": 3, "links": 5 }`. A damaged or incomplete file 
 ## GET /health
 
 ```json
-{ "status": "ok", "version": "0.2.0" }
+{ "status": "ok", "version": "0.3.0" }
 ```
 
 This reads the database each time. If it can't be read, or its file is gone, the answer is `503`, with `"status": "error"`. With Docker, the container then shows as unhealthy.
