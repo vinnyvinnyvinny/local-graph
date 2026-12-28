@@ -140,7 +140,7 @@ export function dateIn(timeZone: string, now: number): string {
 
 function unlisted(collection: Collection, types: string[], advice: string): RequestError {
   const shown = types.slice(0, 5).map(type => `"${type}"`).join(', ') + (types.length > 5 ? ` and ${types.length - 5} more` : '');
-  return new RequestError(400, `Not on this collection's list of types: ${shown}. ${advice.replace('LIST', `/collections/${collection.name}/types`)}`, { unknown_types: types });
+  return new RequestError(400, 'unknown_type', `Not on this collection's list of types: ${shown}. ${advice.replace('LIST', `/collections/${collection.name}/types`)}`, { unknown_types: types });
 }
 
 interface ThingRow {
@@ -246,7 +246,7 @@ export class Store {
 
   get(name: string): Collection {
     const collection = this.find(name);
-    if (!collection) throw new RequestError(404, `No collection named ${name}`);
+    if (!collection) throw new RequestError(404, 'unknown_collection', `No collection named ${name}`);
     return collection;
   }
 
@@ -301,7 +301,7 @@ export class Store {
 
   private needType(collection: Collection, type: string): number {
     const row = this.typeRow(collection, type);
-    if (row === null) throw new RequestError(404, `This collection's list has no type ${type}`);
+    if (row === null) throw new RequestError(404, 'unknown_type', `This collection's list has no type ${type}`);
     return row;
   }
 
@@ -309,7 +309,7 @@ export class Store {
     this.transaction(() => {
       const collection = this.get(name);
       const row = this.needType(collection, from);
-      if (this.typeRow(collection, to) !== null) throw new RequestError(409, `The type ${to} already exists. To make the two into one, use POST /collections/${name}/types/merge`);
+      if (this.typeRow(collection, to) !== null) throw new RequestError(409, 'type_exists', `The type ${to} already exists. To make the two into one, use POST /collections/${name}/types/merge`);
       this.sql('UPDATE types SET name = ? WHERE id = ?').run(to, row);
     });
   }
@@ -351,6 +351,7 @@ export class Store {
       if (conflicts > 0) {
         throw new RequestError(
           409,
+          'merge_conflict',
           `Nothing was changed. Some links are there under both types, from the same source, but with different dates, notes or directions: ${conflicts}. To choose which to keep, send "keep": "into" or "from"`,
           { conflicts, examples },
         );
@@ -365,7 +366,7 @@ export class Store {
     this.transaction(() => {
       const row = this.needType(this.get(name), type);
       const { n } = this.one<{ n: number }>('SELECT count(*) AS n FROM links WHERE type_id = ?', row)!;
-      if (n > 0) throw new RequestError(409, `The type ${type} is still used, so it can't be removed. Remove its links first`, { links: n });
+      if (n > 0) throw new RequestError(409, 'type_in_use', `The type ${type} is still used, so it can't be removed. Remove its links first`, { links: n });
       this.sql('DELETE FROM types WHERE id = ?').run(row);
     });
   }
@@ -459,7 +460,7 @@ export class Store {
     this.transaction(() => {
       const collection = this.get(name);
       const row = this.sourceRow(collection, source);
-      if (row === null) throw new RequestError(404, `No source named ${source} in this collection`);
+      if (row === null) throw new RequestError(404, 'unknown_source', `No source named ${source} in this collection`);
       this.deleteLinks(collection, this.many<{ id: number }>('SELECT id FROM links WHERE source_id = ?', row).map(({ id }) => id));
     });
   }
@@ -535,7 +536,7 @@ export class Store {
 
   needThing(collection: Collection, id: string): number {
     const row = this.thingRow(collection, id);
-    if (row === null) throw new RequestError(404, `Nothing in this collection has the id ${id}`);
+    if (row === null) throw new RequestError(404, 'unknown_thing', `Nothing in this collection has the id ${id}`);
     return row;
   }
 

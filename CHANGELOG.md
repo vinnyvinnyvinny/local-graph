@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Errors have a fixed `code` as well as a message.
+- Requests that say they are JSON but are empty, such as deletes from some HTTP helpers, are no longer refused for that.
+
 ## 0.1.0
 
 First version.

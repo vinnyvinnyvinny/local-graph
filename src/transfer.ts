@@ -125,7 +125,7 @@ export async function readExport(input: AsyncIterable<Buffer>): Promise<Contents
 export function importContents(store: Store, name: string, mode: 'merge' | 'replace' | null, { types, things, links }: Contents): { types: number; things: number; links: number } {
   return store.transaction(() => {
     if (store.find(name)) {
-      if (!mode) throw new RequestError(409, `Collection ${name} already exists. To import into it, add ?mode=merge or ?mode=replace`);
+      if (!mode) throw new RequestError(409, 'collection_exists', `Collection ${name} already exists. To import into it, add ?mode=merge or ?mode=replace`);
       if (mode === 'replace') store.remove(name);
     }
     const collection = store.open(name);
