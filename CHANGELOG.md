@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - An optional read-only key. Set `READ_API_KEY` as well as `API_KEY`, and give it to apps that should only read. With Docker, download the new `docker-compose.yml`: older ones don't pass it on. `GET /access` says which kind of key was sent.
 - The browser page shows what is stored: every link and thing, and a map of them. Links can be picked by type, source or dates.
