@@ -2,7 +2,7 @@ name: local-graph
 
 services:
   local-graph:
-    image: ghcr.io/vinnyvinnyvinny/local-graph:0.5.0
+    image: ghcr.io/vinnyvinnyvinny/local-graph:0.6.0
     ports:
       # Only this machine can connect, unless BIND_ADDRESS is changed.
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-9875}:9875"
@@ -13,6 +13,7 @@ services:
       - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}
       - API_KEY=${API_KEY:-}
       - READ_API_KEY=${READ_API_KEY:-}
+      - APP_KEYS=${APP_KEYS:-}
       - GRAPH_TIME_ZONE=${GRAPH_TIME_ZONE:-UTC}
       - GRAPH_MAX_REQUEST_MB=${GRAPH_MAX_REQUEST_MB:-50}
       - GRAPH_MAX_IMPORT_MB=${GRAPH_MAX_IMPORT_MB:-256}

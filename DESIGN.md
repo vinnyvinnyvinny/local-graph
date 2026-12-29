@@ -141,9 +141,11 @@ Complete lists are the main reason to use this, so every answer says whether it 
 
 ## Access
 
-**These links can be personal, and by default there is no login.** As with the others, by default only this computer or the app can connect. Collections don't keep one user or agent out of another's links: an app that needs that must check permissions itself, before passing on a question.
+**These links can be personal, and by default there is no login.** As with the others, by default only this computer or the app can connect. An app with several users must check itself who can see what, before passing on a question.
 
-**The optional key works as in the rest of the kit.** When `API_KEY` is set, every request except `GET /health` and the browser page must send `Authorization: Bearer YOUR_KEY`, or gets `401`. In the kit, that is `LOCAL_AI_API_KEY`, which all the tools share. A second one, `READ_API_KEY`, can only read. If it is the only one, nobody can make changes. Each request that it may use is marked as a read, and any other is refused, so a request added later is safe until someone marks it. Both cover every collection, so this doesn't change the point above about permissions.
+**The optional key works as in the rest of the kit.** When `API_KEY` is set, every request except `GET /health` and the browser page must send `Authorization: Bearer YOUR_KEY`, or gets `401`. In the kit, that is `LOCAL_AI_API_KEY`, which all the tools share. A second one, `READ_API_KEY`, can only read. If it is the only one, nobody can make changes. Each request that it may use is marked as a read, and any other is refused, so a request added later is safe until someone marks it. Both cover every collection.
+
+**Apps can have keys for only some collections.** `APP_KEYS` lists them, with what each can read or change. This is checked in one place, before a request runs, and a collection that a key doesn't cover answers the same whether or not it exists. The list is in the settings, not the database, so that local-search and local-graph can share it, and an export never has keys in it. It keeps apps and agents apart, not an app's own users.
 
 ## Fitting in with the kit
 
@@ -161,7 +163,7 @@ Complete lists are the main reason to use this, so every answer says whether it 
 - Asking about the past, such as "who worked here in 2020?". Dates only decide whether a link counts today.
 - Rules about types, such as which kinds of thing one can join, or that one is the reverse of another.
 - A query language, diagrams, scores or popularity rankings.
-- Separate permissions for each user.
+- Separate permissions for each user. Since 0.6.0, each app can have its own.
 
 ## What was not checked first
 
