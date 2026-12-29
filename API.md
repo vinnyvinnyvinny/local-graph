@@ -7,7 +7,7 @@ Bodies are JSON. Errors look like `{ "error": "What went wrong", "code": "unknow
 | Status | `code` | Meaning |
 |---|---|---|
 | `400` | `invalid_request`, `unknown_type` | Something in the request is wrong |
-| `401` | `invalid_api_key` | The service has an `API_KEY`, and the request didn't send it. Every request except `GET /` and `GET /health` needs it, as `Authorization: Bearer YOUR_KEY` |
+| `401` | `invalid_api_key` | The service has a key, and the request didn't send it. Every request except `GET /` and `GET /health` needs it, as `Authorization: Bearer YOUR_KEY` |
 | `403` | `forbidden` | The `Host` or `Origin` isn't allowed: see `ALLOWED_HOSTS` |
 | `403` | `read_only_key` | The request would change something, and was sent with the `READ_API_KEY`: see [Read-only key](README.md#read-only-key) |
 | `404` | `unknown_collection`, `unknown_source`, `unknown_type`, `unknown_thing`, `not_found` | No such collection, source, type, thing or address |
@@ -370,7 +370,7 @@ Answers `{ "types": 2, "things": 3, "links": 5 }`. A damaged or incomplete file 
 ## GET /health
 
 ```json
-{ "status": "ok", "version": "0.3.0" }
+{ "status": "ok", "version": "0.4.0" }
 ```
 
 This reads the database each time. If it can't be read, or its file is gone, the answer is `503`, with `"status": "error"`. With Docker, the container then shows as unhealthy.

@@ -10,7 +10,7 @@ A small graph store for your app: it remembers how things are connected, and ans
 In a new folder:
 
 ```bash
-curl -fO https://raw.githubusercontent.com/vinnyvinnyvinny/local-graph/v0.3.0/docker-compose.yml
+curl -fO https://raw.githubusercontent.com/vinnyvinnyvinny/local-graph/v0.4.0/docker-compose.yml
 docker compose up -d
 ```
 
@@ -179,7 +179,8 @@ An app or AI agent that only looks things up can have a key that can't add, chan
 
 - It can ask questions, list and export. Anything else answers `403`, with the code `read_only_key`. The browser page hides what it can't do.
 - **It can read every collection,** and copy it all with an export. It protects against damage, not against seeing things.
-- It needs `API_KEY` too. Without that, anyone could make changes with no key, so the service refuses to start.
+- It must be different from `API_KEY`, or the service refuses to start.
+- **With only this key, and no `API_KEY`, the service is read-only for everyone.** Every request then needs it, and nobody can make changes until you set `API_KEY`.
 
 ## Reaching it from another container
 

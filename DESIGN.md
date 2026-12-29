@@ -143,7 +143,7 @@ Complete lists are the main reason to use this, so every answer says whether it 
 
 **These links can be personal, and by default there is no login.** As with the others, by default only this computer or the app can connect. Collections don't keep one user or agent out of another's links: an app that needs that must check permissions itself, before passing on a question.
 
-**The optional key works as in the rest of the kit.** When `API_KEY` is set, every request except `GET /health` and the browser page must send `Authorization: Bearer YOUR_KEY`, or gets `401`. In the kit, that is `LOCAL_AI_API_KEY`, which all the tools share. A second one, `READ_API_KEY`, can only read. Each request that it may use is marked as a read, and any other is refused, so a request added later is safe until someone marks it. Both cover every collection, so this doesn't change the point above about permissions.
+**The optional key works as in the rest of the kit.** When `API_KEY` is set, every request except `GET /health` and the browser page must send `Authorization: Bearer YOUR_KEY`, or gets `401`. In the kit, that is `LOCAL_AI_API_KEY`, which all the tools share. A second one, `READ_API_KEY`, can only read. If it is the only one, nobody can make changes. Each request that it may use is marked as a read, and any other is refused, so a request added later is safe until someone marks it. Both cover every collection, so this doesn't change the point above about permissions.
 
 ## Fitting in with the kit
 
