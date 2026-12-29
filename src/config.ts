@@ -1,7 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { checkKeys } from './access-level.js';
-import { readKey } from './key.js';
+import { readKeys } from './access-level.js';
 
 export interface Config {
   port: number;
@@ -40,8 +39,7 @@ function timeZone(env: NodeJS.ProcessEnv, name: string): string {
 
 /** Throws if a setting is invalid, so a mistake stops the service instead of being ignored. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const keys = { apiKey: readKey('API_KEY', env['API_KEY']), readApiKey: readKey('READ_API_KEY', env['READ_API_KEY']) };
-  checkKeys(keys);
+  const keys = readKeys(env);
   return {
     port: wholeNumber(env, 'PORT', 9875, 65535),
     host: env['HOST'] || '127.0.0.1',
