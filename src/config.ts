@@ -45,7 +45,7 @@ function timeZone(env: NodeJS.ProcessEnv, name: string): string {
 
 /** Throws if a setting is invalid, so a mistake stops the service instead of being ignored. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const keys = { ...readKeys(env), appKeys: readAppKeys(env) };
+  const keys = { ...readKeys(env), appKeys: readAppKeys(env, 'graph') };
   checkAppKeys(keys);
   return {
     port: wholeNumber(env, 'PORT', 9875, 65535),

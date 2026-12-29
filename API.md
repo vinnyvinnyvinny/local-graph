@@ -379,7 +379,7 @@ With an app's key, `collections` says what it can use, and `access` is the most 
 ## GET /health
 
 ```json
-{ "status": "ok", "version": "0.6.0" }
+{ "status": "ok", "version": "0.7.0" }
 ```
 
 This reads the database each time. If it can't be read, or its file is gone, the answer is `503`, with `"status": "error"`. With Docker, the container then shows as unhealthy.

@@ -145,7 +145,7 @@ Complete lists are the main reason to use this, so every answer says whether it 
 
 **The optional key works as in the rest of the kit.** When `API_KEY` is set, every request except `GET /health` and the browser page must send `Authorization: Bearer YOUR_KEY`, or gets `401`. In the kit, that is `LOCAL_AI_API_KEY`, which all the tools share. A second one, `READ_API_KEY`, can only read. If it is the only one, nobody can make changes. Each request that it may use is marked as a read, and any other is refused, so a request added later is safe until someone marks it. Both cover every collection.
 
-**Apps can have keys for only some collections.** `APP_KEYS` lists them, with what each can read or change. This is checked in one place, before a request runs, and a collection that a key doesn't cover answers the same whether or not it exists. The list is in the settings, not the database, so that local-search and local-graph can share it, and an export never has keys in it. It keeps apps and agents apart, not an app's own users.
+**Apps can have keys for only some collections.** `COLLECTION_KEYS` lists them, with what each can read or change. This is checked in one place, before a request runs, and a collection that a key doesn't cover answers the same whether or not it exists. The list is in the settings, not the database, so that local-search and local-graph can share it, and an export never has keys in it. It keeps apps and agents apart, not an app's own users.
 
 ## Fitting in with the kit
 
