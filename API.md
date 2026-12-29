@@ -9,7 +9,8 @@ Bodies are JSON. Errors look like `{ "error": "What went wrong", "code": "unknow
 | `400` | `invalid_request`, `unknown_type` | Something in the request is wrong |
 | `401` | `invalid_api_key` | The service has a key, and the request didn't send it. Every request except `GET /` and `GET /health` needs it, as `Authorization: Bearer YOUR_KEY` |
 | `403` | `forbidden` | The `Host` or `Origin` isn't allowed: see `ALLOWED_HOSTS` |
-| `403` | `read_only_key` | The request would change something, and was sent with the `READ_API_KEY`: see [Read-only key](README.md#read-only-key) |
+| `403` | `read_only_key` | The request would change something, and was sent with the `READ_API_KEY`: see [Read-only key](README.md#read-only-key). Or with an app's key, to a collection that it can only read |
+| `403` | `collection_not_allowed` | The app's key doesn't cover that collection, which may or may not exist: see [Keys for some collections](README.md#keys-for-some-collections) |
 | `404` | `unknown_collection`, `unknown_source`, `unknown_type`, `unknown_thing`, `not_found` | No such collection, source, type, thing or address |
 | `409` | `collection_exists`, `type_exists`, `type_in_use`, `merge_conflict`, `import_in_progress` | The collection or type already exists, the type is still used, a merge needs a choice, or another import is running |
 | `413` | `file_too_large` for an import, otherwise `invalid_request` | The request is too large |
@@ -52,6 +53,8 @@ A collection is a separate set of links. It is created when first used. Names ca
 ```json
 { "collections": [ { "name": "shop", "things": 4, "links": 3 } ] }
 ```
+
+With an app's key, only the collections that it can read are listed.
 
 ### GET /collections/:name
 
@@ -367,10 +370,16 @@ Answers `{ "types": 2, "things": 3, "links": 5 }`. A damaged or incomplete file 
 
 `read_only` if the request was sent with the `READ_API_KEY`, and `read_write` if it can also make changes, including when the service has no key.
 
+With an app's key, `collections` says what it can use, and `access` is the most that it can do in any of them. A name that ends in `*` covers every name that starts that way:
+
+```json
+{ "access": "read_write", "collections": [ { "name": "recipes", "access": "read_write" }, { "name": "work-*", "access": "read_only" } ] }
+```
+
 ## GET /health
 
 ```json
-{ "status": "ok", "version": "0.5.0" }
+{ "status": "ok", "version": "0.6.0" }
 ```
 
 This reads the database each time. If it can't be read, or its file is gone, the answer is `503`, with `"status": "error"`. With Docker, the container then shows as unhealthy.

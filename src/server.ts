@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { refusalReason } from './access.js';
-import { accessOf, checkAccess, checkKeys, READS } from './access-level.js';
+import { checkKeys, READS } from './access-level.js';
+import { appOf, APPS_READ, canRead, checkAppKeys, checkRequest, describeAccess } from './app-keys.js';
 import { loadConfig, type Config } from './config.js';
 import { RequestError } from './errors.js';
 import { invalid, readConnected, readFind, readId, readLinkListing, readLinks, readMerge, readName, readRemovals, readRename, readReplacement, readRoute, readShared, readThingListing, readThings, readTypes } from './input.js';
@@ -34,6 +35,7 @@ export interface Options extends Partial<Config> {
 export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options = {}): Promise<FastifyInstance> {
   const config: Config = { ...loadConfig(), ...overrides };
   checkKeys(config);
+  checkAppKeys(config);
   const store = new Store(join(config.dataDir, 'local-graph.db'), config.timeZone);
   const questions = new Questions(store, maxWork);
   const server = Fastify({ logger: false, bodyLimit: config.maxRequestMb * MB, routerOptions: { maxParamLength: MAX_PARAM_LENGTH } });
@@ -49,7 +51,7 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
     const reason = refusalReason(request.headers.host, request.headers.origin, config.allowedHosts);
     if (reason) throw new RequestError(403, 'forbidden', reason);
     try {
-      checkAccess(config, request);
+      checkRequest(config, request);
     } catch (err) {
       if (err instanceof RequestError && err.status === 401) reply.header('www-authenticate', 'Bearer');
       throw err;
@@ -68,7 +70,8 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
   // Logs must never include ids, names, notes or questions.
   server.addHook('onResponse', async (request: FastifyRequest, reply: FastifyReply) => {
     if (reply.statusCode < 400 && reply.elapsedTime < SLOW_REQUEST_MS) return;
-    console.log(`[graph] ${request.method} ${request.routeOptions.url ?? '(unknown path)'} ${reply.statusCode} in ${Math.round(reply.elapsedTime)}ms`);
+    const app = appOf(config, request);
+    console.log(`[graph] ${request.method} ${request.routeOptions.url ?? '(unknown path)'} ${reply.statusCode} in ${Math.round(reply.elapsedTime)}ms${app ? ` for ${app.app}` : ''}`);
   });
 
   // Closing waits for every connection. One that finishes its request meanwhile would otherwise stay open.
@@ -101,11 +104,14 @@ export async function buildServer({ maxWork = MAX_WORK, ...overrides }: Options 
     return { status: 'ok', version: VERSION };
   });
 
-  server.get('/access', READS, async request => ({ access: accessOf(config, request) }));
+  server.get('/access', APPS_READ, async request => describeAccess(config, request));
 
   // ── Collections ───────────────────────────────────────────────────────────
 
-  server.get('/collections', READS, async () => ({ collections: store.collections().map(describe) }));
+  server.get('/collections', APPS_READ, async request => {
+    const readable = canRead(config, request);
+    return { collections: store.collections().filter(({ name }) => readable(name)).map(describe) };
+  });
 
   server.get<Named>('/collections/:name', READS, async request => {
     const collection = store.get(request.params.name);

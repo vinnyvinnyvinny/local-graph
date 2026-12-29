@@ -74,7 +74,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
 .map canvas{display:block;width:100%;height:480px;border:1px solid var(--border);border-radius:7px;cursor:grab;touch-action:none}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text-muted);margin-top:8px}
 .legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
-[hidden],.read-only .write{display:none!important}
+[hidden],.read-only .write,.read-only-here .here{display:none!important}
 </style>
 </head>
 <body>${KEY_FORM}
@@ -91,7 +91,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       <button class="btn quiet write" id="newCollection">New…</button>
       <button class="btn quiet write" id="importOpen">Import…</button>
       <a class="btn quiet" id="export" download hidden>Export</a>
-      <button class="btn quiet write" id="deleteCollection" hidden>Delete…</button>
+      <button class="btn quiet write here" id="deleteCollection" hidden>Delete…</button>
     </div>
     <p class="muted gap" id="counts"></p>
     <form id="importForm" class="gap write" hidden>
@@ -184,7 +184,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       <div class="gap" id="linkList"></div>
       <button class="btn quiet full gap" id="moreLinks" hidden>Show more</button>
     </section>
-    <section class="card write">
+    <section class="card write here">
       <h2>Add or change a link</h2>
       <form id="linkForm">
         <div class="row">
@@ -206,7 +206,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       </form>
       <p class="gap" id="linkResult" role="status"></p>
     </section>
-    <section class="card write">
+    <section class="card write here">
       <h2>Add many links</h2>
       <form id="bulkForm">
         <div class="row">
@@ -239,7 +239,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       <div class="gap" id="found"></div>
       <button class="btn quiet full gap" id="moreThings" hidden>Show more</button>
     </section>
-    <section class="card write">
+    <section class="card write here">
       <h2>Add or change a thing</h2>
       <form id="thingForm">
         <div class="row">
@@ -263,7 +263,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
       <div id="typeList"></div>
       <p class="gap" id="typeResult" role="status"></p>
     </section>
-    <section class="card write">
+    <section class="card write here">
       <h2>Add or describe a type</h2>
       <form id="typeForm">
         <div class="row">
@@ -273,7 +273,7 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
         </div>
       </form>
     </section>
-    <section class="card write">
+    <section class="card write here">
       <h2>Merge two types</h2>
       <form id="mergeForm">
         <div class="row">
@@ -301,6 +301,10 @@ summary{cursor:pointer;font-size:13px;color:var(--text-muted)}
 const $ = id => document.getElementById(id);
 const part = encodeURIComponent;
 const at = name => '/collections/' + part(name);
+/** Whether the key can change a collection. An app's key may only change some of them. */
+let access = {};
+const canChange = name => !access.collections ? access.access !== 'read_only'
+  : access.collections.some(each => each.access === 'read_write' && (each.name.endsWith('*') ? name.startsWith(each.name.slice(0, -1)) : each.name === name));
 const lines = text => [...new Set(text.split('\n').map(line => line.trim()).filter(Boolean))];
 // The collection being looked at. A new one isn't saved until something is added to it.
 let current = '';
@@ -330,7 +334,7 @@ function button(text, about, action, className = 'tiny') {
   return element;
 }
 /** A button that changes something, which a read-only key hides. */
-const change = (text, about, action) => button(text, about, action, 'tiny write');
+const change = (text, about, action) => button(text, about, action, 'tiny write here');
 function say(id, message, isError) {
   $(id).className = 'gap ' + (isError ? 'error' : 'muted');
   $(id).textContent = message;
@@ -387,13 +391,12 @@ function readLabels(text) {
 /** "keep" leaves the open tab's list as it is, for when it says what was just done. */
 async function refresh(choose, keep) {
   try {
-    const [health, list, access] = await Promise.all([call('GET', '/health'), call('GET', '/collections'), call('GET', '/access')]);
+    const [health, list, allowed] = await Promise.all([call('GET', '/health'), call('GET', '/collections'), call('GET', '/access')]);
     $('version').textContent = 'v' + health.version;
     $('dot').className = 'dot ok';
-    // A read-only key can't use anything marked "write", so that is hidden.
-    const readOnly = access.access === 'read_only';
-    document.body.classList.toggle('read-only', readOnly);
-    $('status').textContent = readOnly ? 'Read only' : 'Ready';
+    // A read-only key can't use anything marked "write", so that is hidden. "here" is for changes to the chosen collection.
+    access = allowed;
+    document.body.classList.toggle('read-only', access.access === 'read_only');
     known = list.collections.map(each => each.name);
   } catch (err) {
     $('dot').className = 'dot err';
@@ -403,6 +406,9 @@ async function refresh(choose, keep) {
   if (choose !== undefined) current = choose;
   if (!current) current = known[0] || '';
   const name = current;
+  const readOnly = access.access === 'read_only' || Boolean(name) && !canChange(name);
+  document.body.classList.toggle('read-only-here', readOnly);
+  $('status').textContent = readOnly ? 'Read only' : 'Ready';
   const names = known.includes(name) || !name ? known : [...known, name];
   $('collection').replaceChildren(...names.map(each => new Option(known.includes(each) ? each : each + ' (new)', each)));
   $('collection').value = name;
@@ -434,6 +440,7 @@ $('newCollection').onclick = () => {
   const name = prompt('Name for the new collection. Letters, numbers, dots, dashes and underscores:');
   if (!name) return;
   if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(name.trim())) return say('collectionResult', 'A name can have up to 100 letters, numbers, dots, dashes and underscores, and starts with a letter or number.', true);
+  if (!canChange(name.trim())) return say('collectionResult', "Your API key can't change a collection with that name.", true);
   clearAnswers();
   refresh(name.trim());
 };
