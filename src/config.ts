@@ -11,6 +11,9 @@ export interface Config {
   apiKey: string | null;
   /** If set, this key can use only the requests that change nothing. */
   readApiKey: string | null;
+  /** Keys that local-ai-kit shares between its services. They work beside the two above. */
+  sharedApiKey?: string | null;
+  sharedReadApiKey?: string | null;
   /** Where the day starts and ends, for links with dates. */
   timeZone: string;
   /** Largest ordinary request, in MB. */
