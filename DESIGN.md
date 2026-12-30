@@ -87,7 +87,7 @@ An empty list is refused unless the request says `"allow_empty": true`, so a fai
 ```
 
 ```json
-{ "complete": true, "count": 1, "results": [
+{ "complete": true, "more_steps": false, "count": 1, "results": [
   { "id": "dishwasher-X200", "steps": 2, "route": [
     [ { "from": "pump-P9", "type": "supplied by", "to": "acme", "sources": ["stock-list"] } ],
     [ { "from": "pump-P9", "type": "fits", "to": "dishwasher-X200", "sources": ["stock-list"] } ] ] }
@@ -117,6 +117,7 @@ An empty list is refused unless the request says `"allow_empty": true`, so a fai
 Complete lists are the main reason to use this, so every answer says whether it is one.
 
 - `complete: true` means every match among the **stored links**, within the steps, `follow` and filters asked for. Ended links are left out unless asked for. It can't know about links the app never sent.
+- `more_steps` says whether links lead further than the steps asked for. Counting those as incomplete would make nearly every one-step answer incomplete, and people would stop looking at `complete`.
 - `complete: false` comes with `stopped_by`: `limit`, or `work` if the search reached its safety limit on links examined.
 - "No route" is only stated when the search finished. The answer says how many steps it covered.
 - An unknown id gives `404`, not an empty list.

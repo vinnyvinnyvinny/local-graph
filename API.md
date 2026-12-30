@@ -266,7 +266,9 @@ All answers have:
 - `complete`: whether this is every match among the links you sent, within what you asked.
 - `stopped_by`, if it isn't: `limit`, or `work` if there were too many links to look through.
 
-local-search uses the same two fields, from its version 0.5 on.
+- `more_steps`, for `connected`, and for `route` if there is none: whether links lead further than the steps you asked for. **`complete` only covers those steps,** so for everything, ask again with more `steps` until this is `false`. `filter` doesn't count here: what is further away may not match it. It isn't there if `complete` is `false`.
+
+local-search uses the first two fields, from its version 0.5 on.
 
 If `follow` has a type that isn't on the collection's list, the question is refused with `400`, and `unknown_types` names it.
 
@@ -294,7 +296,7 @@ What is connected to this?
 | `limit` | 1,000 | Up to 10,000 |
 
 ```json
-{ "complete": true, "count": 1, "results": [
+{ "complete": true, "more_steps": false, "count": 1, "results": [
   { "id": "dishwasher-X200", "name": "Dishwasher X200", "labels": { "kind": "machine" }, "steps": 2, "route": [
     [ { "from": "pump-P9", "type": "supplied by", "to": "acme", "sources": ["stock-list"], "details": [ { "source": "stock-list", "since": "2024-03-01", "note": "Contract 118" } ] } ],
     [ { "from": "pump-P9", "type": "fits", "to": "dishwasher-X200", "sources": ["stock-list"] } ] ] }

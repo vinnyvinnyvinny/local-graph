@@ -10,7 +10,7 @@ A small graph store for your app: it remembers how things are connected, and ans
 In a new folder:
 
 ```bash
-curl -fO https://raw.githubusercontent.com/vinnyvinnyvinny/local-graph/v0.8.0/docker-compose.yml
+curl -fO https://raw.githubusercontent.com/vinnyvinnyvinny/local-graph/v0.9.0/docker-compose.yml
 docker compose up -d
 ```
 
@@ -140,10 +140,10 @@ Download [.env.example](.env.example), save it as `.env`, edit it, then run `doc
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `9875` | Service port (the host port with Docker) |
-| `BIND_ADDRESS` | `127.0.0.1` | Host address to listen on, with Docker |
+| `BIND_ADDRESS` | `127.0.0.1` | Host address to listen on, with Docker. Another one needs an [API key](#api-key) |
 | `HOST` | `127.0.0.1` | The same, without Docker |
 | `ALLOWED_HOSTS` | none | Extra host names to accept, comma-separated |
-| `API_KEY` | none | A key that every request must send. See [API key](#api-key) |
+| `API_KEY` | none | A key that every request must send, or `open` for none. See [API key](#api-key) |
 | `READ_API_KEY` | none | A second key that can only read. See [Read-only key](#read-only-key) |
 | `COLLECTION_KEYS` | none | Keys that only open some collections. See [Keys for some collections](#keys-for-some-collections) |
 | `GRAPH_TIME_ZONE` | `UTC` | Where you are, such as `Europe/London`, so that links with dates start and end at your midnight |
@@ -172,6 +172,7 @@ The browser page asks for it, and forgets it when you close the tab. To check th
 
 - `GET /health` and the page itself stay open, so that Docker and apps can see the service is running. Neither shows your data or the key.
 - Whoever has this key can read, change and delete every collection. For apps that only need to read, there is a [read-only key](#read-only-key), and for those that only need some collections, [keys of their own](#keys-for-some-collections).
+- **If other devices can connect, it needs a key.** With `BIND_ADDRESS=0.0.0.0` and no key at all, the service doesn't start. If you want to let anyone who can connect do everything, set `API_KEY=open`.
 - **The key isn't encrypted on its way,** and nor is anything else. Beyond this computer, use a network you trust, or put a proxy with HTTPS in front.
 
 ### Read-only key

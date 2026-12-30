@@ -632,7 +632,10 @@ function showLinksOf(id) {
   $('askForm').requestSubmit();
 }
 
-const incomplete = answer => answer.complete ? [] : [make('p', 'muted', 'Not the full answer: ' + (answer.stopped_by === 'work' ? 'there were too many links to look through.' : 'there are more than this.'))];
+const incomplete = answer => [
+  !answer.complete && 'Not the full answer: ' + (answer.stopped_by === 'work' ? 'there were too many links to look through.' : 'there are more than this.'),
+  answer.more_steps && 'Links lead further than this. To see more, choose more steps.',
+].filter(Boolean).map(text => make('p', 'muted', text));
 
 function showAnswer(kind, answer) {
   const parts = incomplete(answer);

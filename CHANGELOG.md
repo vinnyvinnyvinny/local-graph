@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- **Answers say if links lead further than you asked.** `connected` has `more_steps`, which is `true` if there are things more steps away. Before, `"complete": true` with the default of one step could look like everything there is. `route` has it too, when it finds no route. `complete` means the same as before.
+- **If other devices can connect, the service now needs a key to start.** That is with `BIND_ADDRESS=0.0.0.0`, and the new `docker-compose.yml`. To let anyone who can connect do everything, as before, set `API_KEY=open`.
+- Without a key, the log now says so if other devices may be able to connect.
+- In [local-ai-kit](https://github.com/vinnyvinnyvinny/local-ai-kit), a main key that was left empty no longer turns off the shared one. Only `open` does.
+
 ## 0.8.0
 
 - **`APP_KEYS`, the old name of `COLLECTION_KEYS`, no longer works.** If you still use it, the service doesn't start, and the log says what to rename. Only 0.6.0 ever used that name on its own.

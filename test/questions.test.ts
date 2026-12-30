@@ -15,6 +15,7 @@ describe('connected', () => {
     const answer = await ask(await shop(), 'connected', { from: 'acme', steps: 2, follow: { 'supplied by': 'in', fits: 'out' }, filter: { kind: 'machine' } });
     expect(answer.body).toEqual({
       complete: true,
+      more_steps: false,
       count: 1,
       results: [
         {
@@ -60,6 +61,25 @@ describe('connected', () => {
     expect((await ask(service, 'connected', { from: 'a', limit: 2 })).body).toMatchObject({ complete: false, stopped_by: 'limit', count: 2 });
   });
 
+  it('says when links lead further than the steps asked for', async () => {
+    const service = await made([link('a', 'b'), link('b', 'c'), link('c', 'a'), link('c', 'd', 'pays'), link('d', 'e', 'knows', { until: '2001-01-01' })]);
+    const further = async (body: object) => (await ask(service, 'connected', { from: 'a', ...body })).body.more_steps;
+    const out = { knows: 'out' };
+    expect(await further({ follow: out })).toBe(true);
+    // Back to where it started is nothing new, and "pays" isn't followed.
+    expect(await further({ follow: out, steps: 2 })).toBe(false);
+    expect(await further({ steps: 1 })).toBe(true);
+    // Only through a thing to avoid, or a link that has ended.
+    expect(await further({ steps: 1, not_through: ['c'], follow: { knows: 'in' } })).toBe(false);
+    expect(await further({ steps: 2 })).toBe(false);
+    expect(await further({ steps: 2, any_date: true })).toBe(true);
+    // Unknown if it stopped early.
+    expect(await further({ limit: 1 })).toBeUndefined();
+    // A hub takes too long to look through, so it says that there may be more.
+    const hub = await made([link('a', 'hub'), ...Array.from({ length: 9 }, (_, i) => link('a', `b${i}`)), ...Array.from({ length: 9 }, (_, i) => link('hub', `b${i}`))], { maxWork: 10 });
+    expect((await ask(hub, 'connected', { from: 'a' })).body).toMatchObject({ complete: true, more_steps: true, count: 10 });
+  });
+
   it('says when it stopped because there was too much to look through', async () => {
     const service = await made(Array.from({ length: 30 }, (_, i) => link('a', `b${i}`)), { maxWork: 10 });
     expect((await ask(service, 'connected', { from: 'a' })).body).toMatchObject({ complete: false, stopped_by: 'work', count: 10 });
@@ -76,7 +96,7 @@ describe('connected', () => {
     }
     // One that is on the list, but that no link has, is a fair question.
     await service.call('PUT', '/collections/shop/types', { types: [{ type: 'owns' }] });
-    expect((await ask(service, 'connected', { from: 'acme', follow: { owns: 'out' } })).body).toEqual({ complete: true, count: 0, results: [] });
+    expect((await ask(service, 'connected', { from: 'acme', follow: { owns: 'out' } })).body).toEqual({ complete: true, more_steps: false, count: 0, results: [] });
   });
 
   it('shows every link between two things, at each step', async () => {
@@ -135,8 +155,8 @@ describe('route', () => {
 
   it('says how far it looked when there is none', async () => {
     const service = await made([link('a', 'b'), link('b', 'c'), link('c', 'd'), link('x', 'y')]);
-    expect((await ask(service, 'route', { from: 'a', to: 'd', max_steps: 2 })).body).toEqual({ complete: true, steps: null, searched_steps: 2, routes: [] });
-    expect((await ask(service, 'route', { from: 'a', to: 'y' })).body).toEqual({ complete: true, steps: null, searched_steps: 6, routes: [] });
+    expect((await ask(service, 'route', { from: 'a', to: 'd', max_steps: 2 })).body).toEqual({ complete: true, more_steps: true, steps: null, searched_steps: 2, routes: [] });
+    expect((await ask(service, 'route', { from: 'a', to: 'y' })).body).toEqual({ complete: true, more_steps: false, steps: null, searched_steps: 6, routes: [] });
     expect((await ask(service, 'route', { from: 'd', to: 'a', follow: { knows: 'out' } })).body.routes).toEqual([]);
     expect((await ask(service, 'route', { from: 'a', to: 'd', not_through: ['b'] })).body.routes).toEqual([]);
   });

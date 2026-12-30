@@ -140,6 +140,7 @@ describe('random links', () => {
       const near = distances(links, from, steps, follow, not_through);
       near.delete(from);
       expect(connected.complete).toBe(true);
+      expect(connected.more_steps).toBe(distances(links, from, steps + 1, follow, not_through).size > near.size + 1);
       expect(Object.fromEntries(connected.results.map((r: any) => [r.id, r.steps]))).toEqual(Object.fromEntries([...near].filter(([id]) => passes(id))));
       // Each step has to have every link between two things that could be followed, and lead from one end to the other.
       const follows = (route: any[][], allowed: Follow): string[] => {
@@ -165,6 +166,7 @@ describe('random links', () => {
       const route = (await service.call('POST', '/collections/c/route', { from, to, max_steps: steps, not_through, any_date })).body;
       const distance = distances(links, from, steps, undefined, not_through).get(to);
       expect(route.steps).toBe(distance ?? null);
+      expect(route.more_steps).toBe(distance === undefined ? distances(links, from, steps + 1, undefined, not_through).size > distances(links, from, steps, undefined, not_through).size : undefined);
       const all = distance === undefined ? [] : walks(links, from, to, distance, not_through, from);
       expect(route.routes).toHaveLength(Math.min(5, all.length));
       expect(route.complete).toBe(all.length <= 5);

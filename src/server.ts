@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { refusalReason } from './access.js';
-import { checkKeys, READS } from './access-level.js';
+import { checkKeys, READS, noKeyWarning } from './access-level.js';
 import { appOf, APPS_READ, canRead, checkAppKeys, checkRequest, describeAccess } from './app-keys.js';
 import { loadConfig, type Config } from './config.js';
 import { RequestError } from './errors.js';
@@ -308,10 +308,12 @@ function stopOnSignal(server: FastifyInstance): void {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const config = loadConfig();
+    const warning = noKeyWarning(process.env, config, config.host, config.appKeys?.length);
     const server = await buildServer(config);
     stopOnSignal(server);
     await server.listen({ port: config.port, host: config.host });
     console.log(`[graph] Listening on ${config.host}:${config.port}. Dates are in ${config.timeZone}`);
+    if (warning) console.warn(`[graph] ${warning}`);
   } catch (err) {
     console.error('[graph] Fatal:', err instanceof Error ? err.message : err);
     process.exit(1);
