@@ -1,4 +1,4 @@
-import { matchesFilter, type Collection, type Direction, type Edge, type Labels, type Link, type Store, type Thing } from './store.js';
+import { matchesFilter, type Collection, type Direction, type Edge, type Follow, type Labels, type Link, type Store, type Thing } from './store.js';
 
 /** Why an answer isn't everything there is. */
 export type StoppedBy = 'limit' | 'work';
@@ -47,6 +47,21 @@ interface Step {
 export class Questions {
   /** @param maxWork the most links one question may look at, so that none can hold up the service for long */
   constructor(private readonly store: Store, private readonly maxWork: number) {}
+
+  /**
+   * Whether links lead further than the steps that were asked for, to things not reached yet. Someone who
+   * wanted everything should then ask for more steps. If looking takes too long, it says that they do.
+   */
+  private leadsFurther(ends: number[], walk: { start: number; blocked: Set<number>; follow: Follow; anyDate: boolean; reached: { has(thing: number): boolean } }): boolean {
+    let work = 0;
+    for (const thing of ends) {
+      if (thing !== walk.start && walk.blocked.has(thing)) continue;
+      for (const edge of this.store.edges(thing, walk.follow, walk.anyDate)) {
+        if (!walk.reached.has(otherEnd(edge, thing)) || ++work > this.maxWork) return true;
+      }
+    }
+    return false;
+  }
 
   /** Everything within some number of steps, nearest first. */
   connected(collection: Collection, question: ConnectedQuestion) {
@@ -110,7 +125,8 @@ export class Questions {
       }
       return { ...store.showThing(thing), steps, route };
     });
-    return { ...completeness(stoppedBy), count: results.length, results };
+    const further = !stoppedBy && this.leadsFurther(frontier, { start, blocked, follow, anyDate: question.any_date, reached });
+    return { ...completeness(stoppedBy), ...(!stoppedBy && { more_steps: further }), count: results.length, results };
   }
 
   /** The shortest ways from one thing to another. */
@@ -153,8 +169,10 @@ export class Questions {
       searched++;
       frontier = next;
     }
+    const none = stoppedBy === null && !reached.has(target);
+    const further = none && this.leadsFurther(frontier, { start, blocked, follow, anyDate: question.any_date, reached });
     // Every thing that can be reached has been, so further steps would find nothing more.
-    if (stoppedBy === null && !reached.has(target)) searched = question.max_steps;
+    if (none) searched = question.max_steps;
 
     const routes: Edge[][][] = [];
     const collect = (thing: number, after: Edge[][]): void => {
@@ -171,6 +189,7 @@ export class Questions {
     if (routes.length > MAX_ROUTES) stoppedBy ??= 'limit';
     return {
       ...completeness(stoppedBy),
+      ...(none && { more_steps: further }),
       steps: reached.get(target)?.steps ?? null,
       searched_steps: searched,
       routes: routes.slice(0, MAX_ROUTES).map(route => route.map(edges => edges.map(edge => store.showLink(edge, question.any_date)))),
