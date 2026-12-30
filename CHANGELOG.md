@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- **`APP_KEYS`, the old name of `COLLECTION_KEYS`, no longer works.** If you still use it, the service doesn't start, and the log says what to rename. Only 0.6.0 ever used that name on its own.
+
 ## 0.7.0
 
 - `APP_KEYS` is now called `COLLECTION_KEYS`, as it says what the keys open. The old name still works. With Docker, download the new `docker-compose.yml` before using the new name: older ones don't pass it on, which can leave the service open.

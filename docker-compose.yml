@@ -2,7 +2,7 @@ name: local-graph
 
 services:
   local-graph:
-    image: ghcr.io/vinnyvinnyvinny/local-graph:0.7.0
+    image: ghcr.io/vinnyvinnyvinny/local-graph:0.8.0
     ports:
       # Only this machine can connect, unless BIND_ADDRESS is changed.
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-9875}:9875"
@@ -14,7 +14,7 @@ services:
       - API_KEY=${API_KEY:-}
       - READ_API_KEY=${READ_API_KEY:-}
       - COLLECTION_KEYS=${COLLECTION_KEYS:-}
-      # Its old name.
+      # Its old name. The service won't start with it, so that a list isn't ignored by mistake.
       - APP_KEYS=${APP_KEYS:-}
       - GRAPH_TIME_ZONE=${GRAPH_TIME_ZONE:-UTC}
       - GRAPH_MAX_REQUEST_MB=${GRAPH_MAX_REQUEST_MB:-50}
